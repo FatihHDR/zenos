@@ -7,10 +7,10 @@ import { navigate, type Route } from "@/lib/router";
 import { cn, timeAgo, truncate } from "@/lib/format";
 
 const NAV: Array<{ route: Route; label: string; icon: IconName; hint: string }> = [
-  { route: "ask", label: "Tanya Jawab", icon: "chat", hint: "Chat bersitasi" },
-  { route: "search", label: "Eksplorasi", icon: "search", hint: "Telusuri chunk" },
+  { route: "ask", label: "Tanya Jawab", icon: "chat", hint: "Chat" },
+  { route: "search", label: "Eksplorasi", icon: "search", hint: "Retrieval" },
   { route: "library", label: "Korpus", icon: "library", hint: "3 dokumen" },
-  { route: "system", label: "Sistem", icon: "system", hint: "Status & config" },
+  { route: "system", label: "Sistem", icon: "system", hint: "Status" },
   { route: "about", label: "Tentang", icon: "about", hint: "Cara kerja" },
 ];
 
@@ -45,46 +45,42 @@ export function Sidebar({
   return (
     <aside
       className={cn(
-        "fixed inset-y-0 left-0 z-40 flex w-[276px] flex-col border-r border-line bg-shell transition-transform duration-300 ease-out lg:static lg:z-0 lg:translate-x-0",
+        "fixed inset-y-0 left-0 z-40 flex w-[272px] flex-col border-r border-white/10 bg-black transition-transform duration-300 ease-out lg:static lg:z-0 lg:translate-x-0",
         open ? "translate-x-0" : "-translate-x-full",
       )}
     >
-      <div className="flex h-16 items-center justify-between border-b border-line px-5">
+      <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
         <button type="button" onClick={() => go("ask")} aria-label="Zenos">
           <Logo />
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="grid h-8 w-8 place-items-center rounded-lg border border-line text-muted lg:hidden"
+          className="grid h-8 w-8 place-items-center border border-white/15 text-white/60 lg:hidden"
           aria-label="Tutup menu"
         >
-          <Icon name="close" size={15} />
+          <Icon name="close" size={14} />
         </button>
       </div>
 
-      <div className="px-3 pt-3">
+      <div className="px-4 pt-4">
         <button
           type="button"
           onClick={startChat}
-          className="group flex w-full items-center justify-between rounded-xl border border-line bg-panel/70 px-3 py-2.5 text-left transition-colors hover:border-accent/40 hover:bg-panel2"
+          className="group flex w-full items-center justify-between border border-white/20 px-3 py-2.5 text-left text-white/80 transition-colors hover:bg-white hover:text-black"
         >
-          <span className="flex items-center gap-2 text-[12.5px] font-medium text-soft">
-            <Icon name="plus" size={15} className="text-accent" />
+          <span className="flex items-center gap-2 text-[10px] font-medium uppercase tracking-[0.2em]">
+            <Icon name="plus" size={13} />
             Obrolan baru
           </span>
-          <span className="rounded-md border border-line bg-shell px-1.5 py-0.5 font-mono text-[10px] text-faint">
-            +
-          </span>
+          <span className="font-mono text-[10px] text-white/40 group-hover:text-black/50">[+]</span>
         </button>
       </div>
 
-      <nav className="mt-3 px-3">
-        <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
-          Menu
-        </p>
-        <ul className="space-y-0.5">
-          {NAV.map((item) => {
+      <nav className="mt-6 px-2">
+        <p className="px-3 pb-2 text-[9px] uppercase tracking-[0.3em] text-white/30">Menu</p>
+        <ul>
+          {NAV.map((item, idx) => {
             const active = route === item.route;
             return (
               <li key={item.route}>
@@ -92,25 +88,36 @@ export function Sidebar({
                   type="button"
                   onClick={() => go(item.route)}
                   className={cn(
-                    "group flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors",
-                    active
-                      ? "bg-panel2 text-ink"
-                      : "text-muted hover:bg-panel/60 hover:text-soft",
+                    "group flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors",
+                    active ? "bg-white text-black" : "text-white/55 hover:bg-white/5 hover:text-white",
                   )}
                 >
+                  <span
+                    className={cn(
+                      "font-mono text-[9px]",
+                      active ? "text-black/50" : "text-white/25",
+                    )}
+                  >
+                    {String(idx + 1).padStart(2, "0")}
+                  </span>
                   <Icon
                     name={item.icon}
-                    size={16}
-                    className={active ? "text-accent" : "text-faint group-hover:text-soft"}
+                    size={15}
+                    className={active ? "text-black" : "text-white/40 group-hover:text-white"}
                   />
-                  <span className="flex-1 text-[13px] font-medium">{item.label}</span>
-                  {active ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                  ) : (
-                    <span className="text-[10px] text-faint opacity-0 transition-opacity group-hover:opacity-100">
-                      {item.hint}
-                    </span>
-                  )}
+                  <span className="flex-1 text-[10.5px] font-medium uppercase tracking-[0.16em]">
+                    {item.label}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-[8.5px] uppercase tracking-[0.12em]",
+                      active
+                        ? "text-black/40"
+                        : "text-white/20 opacity-0 transition-opacity group-hover:opacity-100",
+                    )}
+                  >
+                    {item.hint}
+                  </span>
                 </button>
               </li>
             );
@@ -118,17 +125,15 @@ export function Sidebar({
         </ul>
       </nav>
 
-      <div className="mt-5 flex min-h-0 flex-1 flex-col px-3">
-        <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
-          Riwayat
-        </p>
-        <div className="min-h-0 flex-1 space-y-0.5 overflow-y-auto pr-1 [scrollbar-width:thin]">
+      <div className="mt-6 flex min-h-0 flex-1 flex-col px-2">
+        <p className="px-3 pb-2 text-[9px] uppercase tracking-[0.3em] text-white/30">Riwayat</p>
+        <div className="min-h-0 flex-1 overflow-y-auto">
           {conversations.length === 0 ? (
-            <p className="px-2 py-3 text-[11.5px] leading-relaxed text-faint">
+            <p className="px-3 py-3 text-[11px] leading-relaxed text-white/30">
               Belum ada riwayat. Ajukan pertanyaan pertamamu.
             </p>
           ) : (
-            conversations.slice(0, 12).map((c) => {
+            conversations.slice(0, 14).map((c) => {
               const active = activeId === c.id && route === "ask";
               return (
                 <div key={c.id} className="group/item relative">
@@ -140,25 +145,28 @@ export function Sidebar({
                       onClose();
                     }}
                     className={cn(
-                      "flex w-full items-start gap-2 rounded-lg px-2.5 py-2 pr-7 text-left transition-colors",
-                      active ? "bg-panel2" : "hover:bg-panel/60",
+                      "flex w-full items-start gap-2.5 border-l px-3 py-2.5 pr-8 text-left transition-colors",
+                      active
+                        ? "border-white bg-white/5"
+                        : "border-transparent hover:border-white/20 hover:bg-white/5",
                     )}
                   >
-                    <Icon
-                      name="chat"
-                      size={13}
-                      className={cn("mt-0.5 shrink-0", active ? "text-accent" : "text-faint")}
+                    <span
+                      className={cn(
+                        "mt-1 h-1 w-1 shrink-0 rotate-45",
+                        active ? "bg-white" : "bg-white/25",
+                      )}
                     />
                     <span className="min-w-0 flex-1">
                       <span
                         className={cn(
-                          "block truncate text-[12px] font-medium",
-                          active ? "text-ink" : "text-soft",
+                          "block truncate text-[11.5px] font-medium",
+                          active ? "text-white" : "text-white/60",
                         )}
                       >
                         {truncate(c.title, 30)}
                       </span>
-                      <span className="mt-0.5 block text-[10px] text-faint">
+                      <span className="mt-0.5 block font-mono text-[8.5px] uppercase tracking-[0.1em] text-white/30">
                         {timeAgo(c.updatedAt)}
                       </span>
                     </span>
@@ -166,10 +174,10 @@ export function Sidebar({
                   <button
                     type="button"
                     onClick={() => deleteChat(c.id)}
-                    className="absolute right-1.5 top-2 grid h-6 w-6 place-items-center rounded-md text-faint opacity-0 transition-opacity hover:bg-panel hover:text-danger group-hover/item:opacity-100"
+                    className="absolute right-2 top-2.5 grid h-6 w-6 place-items-center text-white/30 opacity-0 transition-opacity hover:text-white group-hover/item:opacity-100"
                     aria-label="Hapus obrolan"
                   >
-                    <Icon name="trash" size={12} />
+                    <Icon name="trash" size={11} />
                   </button>
                 </div>
               );
@@ -178,9 +186,9 @@ export function Sidebar({
         </div>
       </div>
 
-      <div className="border-t border-line p-3">
+      <div className="border-t border-white/10 p-4">
         <StatusCard status={status} points={points} collection={collection} />
-        <p className="mt-2.5 px-1 text-center text-[10px] text-faint">
+        <p className="mt-3 text-center text-[8px] uppercase tracking-[0.3em] text-white/25">
           Zenos · Hybrid RAG · v0.1
         </p>
       </div>

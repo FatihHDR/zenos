@@ -14,30 +14,30 @@ body,
 
 body {
   margin: 0;
-  background-color: #08090b;
+  background-color: #000;
   background-image:
-    radial-gradient(60% 45% at 80% -10%, rgba(139, 157, 255, 0.1), transparent 60%),
-    radial-gradient(45% 42% at 8% 112%, rgba(94, 234, 212, 0.06), transparent 60%);
+    radial-gradient(120% 70% at 50% -10%, rgba(255, 255, 255, 0.035), transparent 60%);
   background-attachment: fixed;
-  color: #f4f5f7;
-  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
+  color: #ffffff;
+  font-family: "Montserrat", "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background: rgba(139, 157, 255, 0.32);
-  color: #ffffff;
+  background: #ffffff;
+  color: #000000;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2a2d35 transparent;
+  scrollbar-color: #2a2a2a transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
 }
 
 *::-webkit-scrollbar-track {
@@ -45,25 +45,92 @@ body {
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: #2a2d35;
-  border-radius: 9999px;
-  border: 2px solid transparent;
-  background-clip: content-box;
+  background-color: #2a2a2a;
 }
 
 *::-webkit-scrollbar-thumb:hover {
-  background-color: #3a3f4a;
+  background-color: #3d3d3d;
 }
 
 :focus-visible {
-  outline: 2px solid rgba(139, 157, 255, 0.55);
+  outline: 1px solid rgba(255, 255, 255, 0.7);
   outline-offset: 2px;
 }
 
-textarea {
+textarea,
+input,
+button {
   font-family: inherit;
 }
 
-button {
-  font-family: inherit;
+/* ---- Pulse-inspired primitives ---- */
+
+.u-display {
+  font-family: "Oswald", "Arial Narrow", system-ui, sans-serif;
+  text-transform: uppercase;
+  line-height: 0.92;
+  letter-spacing: 0.005em;
+  font-weight: 500;
+}
+
+.u-label {
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.26em;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.u-outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(255, 255, 255, 0.45);
+}
+
+.u-link {
+  position: relative;
+}
+
+.u-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.u-link:hover::after {
+  transform: scaleX(1);
+}
+
+.u-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+/* Heartbeat trace used as the "pulse" motif */
+.ekg path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: ekg 3.8s ease-in-out infinite;
+}
+
+@keyframes ekg {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  40%,
+  60% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: -1;
+  }
 }

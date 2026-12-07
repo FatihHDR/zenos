@@ -14,17 +14,13 @@ export function ScoreBar({
   const ratio = max > 0 ? clamp(value / max, 0, 1) : 0;
   return (
     <div className="flex items-center gap-2">
-      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-lineSoft">
+      <div className="h-0.5 flex-1 bg-white/10">
         <div
-          className={
-            tone === "accent"
-              ? "h-full rounded-full bg-gradient-to-r from-accent to-success"
-              : "h-full rounded-full bg-faint"
-          }
-          style={{ width: `${Math.max(ratio * 100, 3)}%` }}
+          className={tone === "accent" ? "h-full bg-white" : "h-full bg-white/40"}
+          style={{ width: `${Math.max(ratio * 100, 2)}%` }}
         />
       </div>
-      {label && <span className="font-mono text-[10px] text-muted">{label}</span>}
+      {label && <span className="font-mono text-[9.5px] text-white/45">{label}</span>}
     </div>
   );
 }

@@ -1,101 +1,107 @@
 import { METRICS, PIPELINE_STEPS, STACK, TEAM } from "@/data/content";
 import { Icon } from "@/components/Icon";
+import { PulseLine } from "@/components/PulseLine";
 
 const STATUS_STYLES = {
-  pass: { chip: "border-success/30 bg-success/10 text-success", label: "Tercapai" },
-  partial: { chip: "border-warn/30 bg-warn/10 text-warn", label: "Sebagian" },
-  fail: { chip: "border-danger/30 bg-danger/10 text-danger", label: "Belum" },
+  pass: { chip: "border-white bg-white text-black", label: "Tercapai" },
+  partial: { chip: "border-white/40 text-white", label: "Sebagian" },
+  fail: { chip: "border-white/15 text-white/40", label: "Belum" },
 } as const;
 
 export function AboutPage() {
   return (
-    <div className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
-      <section className="relative overflow-hidden rounded-xl2 border border-line bg-panel/40 p-6 sm:p-8">
-        <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-accent/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-success/10 blur-3xl" />
+    <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6 sm:py-10">
+      <section className="relative overflow-hidden border border-white/15 p-6 sm:p-10">
+        <div className="u-grid pointer-events-none absolute inset-0 opacity-40" />
         <div className="relative">
-          <span className="inline-flex items-center gap-2 rounded-full border border-line bg-shell/60 px-3 py-1.5 text-[11px] font-medium text-muted">
-            <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+          <span className="inline-flex items-center gap-2 border border-white/20 px-3 py-1.5 text-[9px] uppercase tracking-[0.24em] text-white/50">
+            <span className="h-1 w-1 rotate-45 bg-white" />
             Grounding yang bisa dibuktikan
           </span>
-          <h2 className="mt-4 max-w-2xl font-display text-[27px] font-semibold leading-[1.12] tracking-tight text-ink sm:text-[34px]">
+          <h2 className="mt-5 max-w-3xl font-display text-[clamp(30px,6vw,60px)] uppercase leading-[0.92] tracking-[-0.005em] text-white">
             Bukan LLM yang pintar —{" "}
-            <span className="bg-gradient-to-r from-accentSoft to-success bg-clip-text text-transparent">
-              jawaban yang bisa diverifikasi.
-            </span>
+            <span className="bg-white px-2 text-black">jawaban yang bisa diverifikasi.</span>
           </h2>
-          <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-muted">
-            Zenos menjawab <span className="text-soft">hanya</span> dari korpus yang diberikan.
+          <p className="mt-5 max-w-2xl text-[12px] leading-[1.85] text-white/55">
+            Zenos menjawab <span className="text-white">hanya</span> dari korpus yang diberikan.
             Setiap kalimat deklaratif membawa sitasi{" "}
-            <code className="rounded bg-void/60 px-1.5 py-0.5 font-mono text-[11.5px] text-accentSoft">
+            <code className="bg-white/10 px-1.5 py-0.5 font-mono text-[10.5px] text-white">
               [Source: dokumen, Pg N]
             </code>{" "}
             yang divalidasi terhadap metadata chunk yang benar-benar dikirim ke model. Kalau
             buktinya tidak ada di konteks, sistem menolak menjawab.
           </p>
+          <PulseLine className="mt-7 h-7 w-full text-white/20" />
         </div>
       </section>
 
-      <section className="mt-6">
-        <div className="flex items-center gap-2">
-          <Icon name="layers" size={15} className="text-accent" />
-          <h3 className="font-display text-[15px] font-semibold text-ink">Alur satu permintaan</h3>
+      <section className="mt-10">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+          <span className="h-1 w-1 rotate-45 bg-white" />
+          <h3 className="text-[9px] uppercase tracking-[0.26em] text-white/70">
+            Alur satu permintaan
+          </h3>
         </div>
-        <div className="mt-3 space-y-2">
+        <div>
           {PIPELINE_STEPS.map((step) => (
             <div
               key={step.key}
-              className="flex gap-4 rounded-xl2 border border-line bg-panel/40 p-4 transition-colors hover:border-lineSoft"
+              className="group grid grid-cols-[auto_1fr] gap-4 border-b border-white/10 py-4 sm:grid-cols-[80px_1fr] sm:gap-6"
             >
-              <div className="flex flex-col items-center">
-                <span className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-shell font-mono text-[11px] text-accent">
-                  {step.index}
-                </span>
-                <span className="mt-1 w-px flex-1 bg-line" />
-              </div>
-              <div className="pb-1">
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <h4 className="font-display text-[14px] font-semibold text-ink">{step.title}</h4>
-                  <span className="text-[11.5px] text-muted">{step.summary}</span>
+              <span className="font-display text-[26px] uppercase leading-none text-white/25 transition-colors group-hover:text-white sm:text-[32px]">
+                {step.index}
+              </span>
+              <div>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h4 className="font-display text-[16px] uppercase tracking-[0.02em] text-white">
+                    {step.title}
+                  </h4>
+                  <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-white/40">
+                    {step.summary}
+                  </span>
                 </div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{step.detail}</p>
+                <p className="mt-1.5 text-[11.5px] leading-[1.85] text-white/50">{step.detail}</p>
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      <section className="mt-6">
-        <div className="flex items-center gap-2">
-          <Icon name="target" size={15} className="text-accent" />
-          <h3 className="font-display text-[15px] font-semibold text-ink">Target vs capaian</h3>
-          <span className="rounded-md border border-line bg-panel px-1.5 py-0.5 text-[10px] text-faint">
+      <section className="mt-10">
+        <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+          <span className="h-1 w-1 rotate-45 bg-white" />
+          <h3 className="text-[9px] uppercase tracking-[0.26em] text-white/70">
+            Target vs capaian
+          </h3>
+          <span className="ml-auto text-[8px] uppercase tracking-[0.2em] text-white/25">
             terukur, bukan perkiraan
           </span>
         </div>
-        <div className="mt-3 overflow-hidden rounded-xl2 border border-line">
+        <div className="mt-3 overflow-x-auto border border-white/10">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="bg-panel/70 text-[10px] uppercase tracking-[0.12em] text-faint">
-                <th className="px-3.5 py-2.5 font-semibold">Metrik</th>
-                <th className="px-3.5 py-2.5 font-semibold">Target</th>
-                <th className="px-3.5 py-2.5 font-semibold">Hasil</th>
-                <th className="px-3.5 py-2.5 font-semibold">Status</th>
+              <tr className="border-b border-white/10 text-[8.5px] uppercase tracking-[0.2em] text-white/40">
+                <th className="px-3 py-2.5 font-medium">Metrik</th>
+                <th className="px-3 py-2.5 font-medium">Target</th>
+                <th className="px-3 py-2.5 font-medium">Hasil</th>
+                <th className="px-3 py-2.5 font-medium">Status</th>
               </tr>
             </thead>
             <tbody>
               {METRICS.map((m) => {
                 const s = STATUS_STYLES[m.status];
                 return (
-                  <tr key={m.metric} className="border-t border-line bg-panel/30">
-                    <td className="px-3.5 py-3 align-top">
-                      <p className="text-[12.5px] font-medium text-ink">{m.metric}</p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-faint">{m.note}</p>
+                  <tr key={m.metric} className="border-b border-white/10 align-top last:border-0">
+                    <td className="px-3 py-3">
+                      <p className="text-[11.5px] font-medium text-white">{m.metric}</p>
+                      <p className="mt-1 text-[10px] leading-relaxed text-white/40">{m.note}</p>
                     </td>
-                    <td className="px-3.5 py-3 align-top font-mono text-[12px] text-muted">{m.target}</td>
-                    <td className="px-3.5 py-3 align-top font-mono text-[12px] text-soft">{m.achieved}</td>
-                    <td className="px-3.5 py-3 align-top">
-                      <span className={`inline-flex rounded-md border px-2 py-0.5 text-[10.5px] font-medium ${s.chip}`}>
+                    <td className="px-3 py-3 font-mono text-[10.5px] text-white/50">{m.target}</td>
+                    <td className="px-3 py-3 font-mono text-[10.5px] text-white/80">{m.achieved}</td>
+                    <td className="px-3 py-3">
+                      <span
+                        className={`inline-flex border px-2 py-0.5 text-[8.5px] uppercase tracking-[0.14em] ${s.chip}`}
+                      >
                         {s.label}
                       </span>
                     </td>
@@ -107,35 +113,41 @@ export function AboutPage() {
         </div>
       </section>
 
-      <section className="mt-6 grid gap-3 md:grid-cols-2">
-        <div className="rounded-xl2 border border-line bg-panel/40 p-4">
-          <div className="flex items-center gap-2">
-            <Icon name="system" size={15} className="text-accent" />
-            <h3 className="font-display text-[14px] font-semibold text-ink">Stack</h3>
+      <section className="mt-10 grid gap-8 md:grid-cols-2">
+        <div>
+          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+            <span className="h-1 w-1 rotate-45 bg-white" />
+            <h3 className="text-[9px] uppercase tracking-[0.26em] text-white/70">Stack</h3>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-1.5">
+          <dl className="mt-3 grid grid-cols-2 gap-px bg-white/10">
             {STACK.map((s) => (
-              <div key={s.label} className="rounded-lg border border-line bg-shell/60 px-2.5 py-2">
-                <p className="text-[10px] uppercase tracking-[0.1em] text-faint">{s.label}</p>
-                <p className="mt-0.5 text-[12px] font-medium text-soft">{s.value}</p>
+              <div key={s.label} className="bg-black px-3 py-2.5">
+                <dt className="text-[8px] uppercase tracking-[0.18em] text-white/35">{s.label}</dt>
+                <dd className="mt-1 text-[11px] text-white/75">{s.value}</dd>
               </div>
             ))}
-          </div>
+          </dl>
         </div>
-        <div className="rounded-xl2 border border-line bg-panel/40 p-4">
-          <div className="flex items-center gap-2">
-            <Icon name="about" size={15} className="text-accent" />
-            <h3 className="font-display text-[14px] font-semibold text-ink">Tim</h3>
+        <div>
+          <div className="flex items-center gap-2 border-b border-white/10 pb-3">
+            <span className="h-1 w-1 rotate-45 bg-white" />
+            <h3 className="text-[9px] uppercase tracking-[0.26em] text-white/70">Tim</h3>
           </div>
-          <ul className="mt-3 space-y-2">
+          <ul className="mt-3 border-t border-white/10">
             {TEAM.map((t) => (
-              <li key={t.nim} className="flex items-center justify-between rounded-lg border border-line bg-shell/60 px-3 py-2">
-                <span className="text-[12.5px] font-medium text-soft">{t.name}</span>
-                <span className="font-mono text-[11px] text-faint">{t.nim}</span>
+              <li
+                key={t.nim}
+                className="flex items-center justify-between border-b border-white/10 py-2.5"
+              >
+                <span className="flex items-center gap-2 text-[11px] text-white/75">
+                  <Icon name="about" size={12} className="text-white/30" />
+                  {t.name}
+                </span>
+                <span className="font-mono text-[9px] uppercase text-white/35">{t.nim}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-[11px] leading-relaxed text-faint">
+          <p className="mt-3 text-[10px] leading-[1.8] text-white/35">
             Final project — Hybrid RAG menggunakan BGE-M3 dan Qdrant untuk tanya jawab dokumen
             berbahasa Indonesia dengan grounded citation.
           </p>

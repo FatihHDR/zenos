@@ -1,14 +1,13 @@
 import { Fragment, type ReactNode } from "react";
 import type { Source } from "@/types";
 import { docLabel, splitCitations } from "@/lib/citations";
-import { Icon } from "./Icon";
 
 function renderBold(value: string): ReactNode {
   const parts = value.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, i) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={i} className="font-semibold text-ink">
+        <strong key={i} className="font-semibold text-white">
           {part.slice(2, -2)}
         </strong>
       );
@@ -35,7 +34,7 @@ export function AnswerContent({
     ) ?? sources?.find((s) => s.source_name === sourceName);
 
   return (
-    <div className="text-[15px] leading-relaxed text-soft [overflow-wrap:anywhere]">
+    <div className="text-[14px] leading-[1.8] text-white/75 [overflow-wrap:anywhere]">
       {segments.map((seg, i) => {
         if (seg.type === "text") {
           return (
@@ -46,7 +45,7 @@ export function AnswerContent({
         }
         const match = findSource(seg.source, seg.page);
         const base =
-          "mx-0.5 inline-flex translate-y-[-1px] items-center gap-1 rounded-md border px-1.5 py-0.5 align-baseline text-[11px] font-medium leading-none transition-colors";
+          "mx-0.5 inline-flex translate-y-[-1px] items-center gap-1 border px-1.5 py-0.5 align-baseline text-[9px] uppercase tracking-[0.12em] leading-none transition-colors";
         if (match && onOpenSource) {
           return (
             <button
@@ -54,23 +53,23 @@ export function AnswerContent({
               type="button"
               onClick={() => onOpenSource(match)}
               title={`${seg.source} · halaman ${seg.page} — klik untuk lihat sumber`}
-              className={`${base} border-accent/30 bg-accent/10 text-accentSoft hover:border-accent/60 hover:bg-accent/20`}
+              className={`${base} border-white/40 text-white hover:bg-white hover:text-black`}
             >
-              <Icon name="quote" size={10} />
+              <span className="h-1 w-1 rotate-45 bg-current" />
               {docLabel(seg.source)}
-              <span className="text-accent/80">· Pg {seg.page}</span>
+              <span className="opacity-60">· Pg {seg.page}</span>
             </button>
           );
         }
         return (
           <span
             key={i}
-            className={`${base} border-line bg-panel2 text-muted`}
+            className={`${base} border-white/10 text-white/40`}
             title={seg.raw}
           >
-            <Icon name="quote" size={10} />
+            <span className="h-1 w-1 rotate-45 bg-current" />
             {docLabel(seg.source)}
-            <span className="text-faint">· Pg {seg.page}</span>
+            <span className="opacity-60">· Pg {seg.page}</span>
           </span>
         );
       })}

@@ -6,6 +6,7 @@ import { uid } from "@/lib/format";
 import { EXAMPLE_QUESTIONS } from "@/data/content";
 import { AnswerContent } from "@/components/AnswerContent";
 import { Icon } from "@/components/Icon";
+import { PulseLine } from "@/components/PulseLine";
 import { SourceDrawer } from "@/components/SourceDrawer";
 
 function Thinking() {
@@ -16,18 +17,18 @@ function Thinking() {
   }, []);
   return (
     <div className="flex items-center gap-3 py-1">
-      <span className="flex items-center gap-1">
+      <span className="flex items-end gap-1">
         {[0, 1, 2].map((i) => (
           <span
             key={i}
-            className="h-1.5 w-1.5 animate-bounce rounded-full bg-accent/80"
-            style={{ animationDelay: `${i * 140}ms` }}
+            className="h-3 w-1 animate-blink bg-white"
+            style={{ animationDelay: `${i * 180}ms` }}
           />
         ))}
       </span>
-      <span className="text-[13px] text-muted">
-        Menelusuri korpus & memeringkat sumber
-        <span className="text-faint"> · {seconds}s</span>
+      <span className="text-[9.5px] uppercase tracking-[0.22em] text-white/50">
+        Menelusuri korpus &amp; memeringkat sumber
+        <span className="ml-1 font-mono text-white/30">· {seconds}s</span>
       </span>
     </div>
   );
@@ -42,30 +43,34 @@ function SourceCardRow({
 }) {
   if (sources.length === 0) return null;
   return (
-    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+    <div className="mt-4 border-t border-white/10">
       {sources.slice(0, 5).map((s, i) => (
         <button
           key={s.chunk_id}
           type="button"
           onClick={() => onOpen(s.chunk_id)}
-          className="group flex items-start gap-2.5 rounded-xl border border-line bg-panel/50 p-2.5 text-left transition-colors hover:border-accent/40 hover:bg-panel2"
+          className="group flex w-full items-start gap-3 border-b border-white/10 py-3 text-left transition-colors hover:bg-white"
         >
-          <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-md border border-line bg-shell font-mono text-[10px] text-accent">
-            {i + 1}
+          <span className="font-display text-[20px] leading-none text-white/25 transition-colors group-hover:text-black/40">
+            {String(i + 1).padStart(2, "0")}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1.5">
-              <span className="truncate text-[12px] font-medium text-soft">
+            <span className="flex items-center gap-2">
+              <span className="truncate text-[10.5px] font-medium uppercase tracking-[0.12em] text-white/70 transition-colors group-hover:text-black">
                 {s.source_name?.replace(/\.(md|markdown|pdf|txt)$/i, "")}
               </span>
-              <span className="shrink-0 text-[10px] text-faint">· Pg {s.page_number ?? 1}</span>
+              <span className="shrink-0 font-mono text-[9px] text-white/35 transition-colors group-hover:text-black/50">
+                Pg {s.page_number ?? 1}
+              </span>
             </span>
-            <span className="mt-0.5 line-clamp-1 block text-[11px] text-faint">{s.text}</span>
+            <span className="mt-1 line-clamp-1 block text-[10.5px] text-white/40 transition-colors group-hover:text-black/60">
+              {s.text}
+            </span>
           </span>
           <Icon
-            name="chevron-right"
-            size={13}
-            className="mt-1 shrink-0 text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
+            name="arrow-right"
+            size={12}
+            className="mt-1 shrink-0 text-white/30 transition-transform group-hover:translate-x-0.5 group-hover:text-black"
           />
         </button>
       ))}
@@ -75,29 +80,29 @@ function SourceCardRow({
 
 function AssistantMeta({ message }: { message: ChatMessage }) {
   const status = message.refused
-    ? { tone: "text-warn border-warn/30 bg-warn/10", icon: "shield" as const, text: "Menolak menjawab" }
+    ? { tone: "border-white/20 text-white/60", icon: "shield" as const, text: "Menolak menjawab" }
     : message.grounded
-      ? { tone: "text-success border-success/30 bg-success/10", icon: "check" as const, text: "Terverifikasi" }
-      : { tone: "text-muted border-line bg-panel", icon: "alert" as const, text: "Grounding lemah" };
+      ? { tone: "border-white bg-white text-black", icon: "check" as const, text: "Terverifikasi" }
+      : { tone: "border-white/20 text-white/60", icon: "alert" as const, text: "Grounding lemah" };
 
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <span
-        className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[10.5px] font-medium ${status.tone}`}
+        className={`inline-flex items-center gap-1.5 border px-2 py-1 text-[9px] uppercase tracking-[0.18em] ${status.tone}`}
       >
-        <Icon name={status.icon} size={11} />
+        <Icon name={status.icon} size={10} />
         {status.text}
       </span>
       {typeof message.ttftMs === "number" && (
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-panel px-2 py-1 font-mono text-[10.5px] text-muted">
-          <Icon name="clock" size={11} />
+        <span className="inline-flex items-center gap-1.5 border border-white/10 px-2 py-1 font-mono text-[9.5px] text-white/50">
+          <Icon name="clock" size={10} />
           TTFT {message.ttftMs < 1000 ? `${Math.round(message.ttftMs)} ms` : `${(message.ttftMs / 1000).toFixed(1)} s`}
         </span>
       )}
       {message.citations && message.citations.length > 0 && (
-        <span className="inline-flex items-center gap-1.5 rounded-md border border-line bg-panel px-2 py-1 font-mono text-[10.5px] text-muted">
-          <Icon name="quote" size={11} />
-          {message.citations.length} sitasi tervalidasi
+        <span className="inline-flex items-center gap-1.5 border border-white/10 px-2 py-1 font-mono text-[9.5px] text-white/50">
+          <Icon name="quote" size={10} />
+          {message.citations.length} sitasi
         </span>
       )}
     </div>
@@ -106,60 +111,67 @@ function AssistantMeta({ message }: { message: ChatMessage }) {
 
 function EmptyState({ onPick }: { onPick: (q: string) => void }) {
   return (
-    <div className="mx-auto max-w-2xl px-1 py-8 sm:py-14">
+    <div className="mx-auto max-w-3xl px-1 py-10 sm:py-16">
       <div className="animate-fade-up">
-        <span className="inline-flex items-center gap-2 rounded-full border border-line bg-panel/60 px-3 py-1.5 text-[11px] font-medium text-muted">
-          <span className="h-1.5 w-1.5 rounded-full bg-success" />
-          Hybrid RAG · dense + sparse RRF
+        <span className="inline-flex items-center gap-2 border border-white/15 px-3 py-1.5 text-[9px] uppercase tracking-[0.24em] text-white/50">
+          <span className="h-1.5 w-1.5 bg-white" />
+          Hybrid RAG · Dense + Sparse RRF
         </span>
-        <h1 className="mt-5 font-display text-[30px] font-semibold leading-[1.08] tracking-tight text-ink sm:text-[40px]">
+        <h1 className="mt-6 font-display text-[clamp(38px,8vw,82px)] uppercase leading-[0.9] tracking-[-0.01em] text-white">
           Tanya dokumenmu.
           <br />
-          <span className="bg-gradient-to-r from-accentSoft via-ink to-success bg-clip-text text-transparent">
-            Dapatkan jawaban bersitasi.
+          <span className="block">
+            Dapatkan <span className="bg-white px-2 text-black">jawaban bersitasi.</span>
           </span>
         </h1>
-        <p className="mt-4 max-w-xl text-[14.5px] leading-relaxed text-muted">
+        <p className="mt-6 max-w-xl text-[12.5px] leading-[1.85] text-white/50">
           Zenos mencari di 223 chunk dari UU Pelindungan Data Pribadi dan artikel sistem
-          operasi, memeringkat bukti terbaik, lalu menjawab <em className="not-italic text-soft">hanya</em> dari
-          konteks itu — setiap kalimat membawa sumber yang terverifikasi.
+          operasi, memeringkat bukti terbaik, lalu menjawab <span className="text-white">hanya</span>{" "}
+          dari konteks itu — setiap kalimat membawa sumber yang terverifikasi.
         </p>
+        <PulseLine className="mt-7 h-8 w-full text-white/25" />
       </div>
 
-      <div className="mt-7">
-        <p className="mb-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-faint">
-          <Icon name="sparkles" size={13} className="text-accent" />
+      <div className="mt-8">
+        <p className="flex items-center gap-2 text-[9px] uppercase tracking-[0.28em] text-white/35">
+          <span className="h-1 w-1 rotate-45 bg-white/60" />
           Coba pertanyaan ini
         </p>
-        <div className="flex flex-wrap gap-2">
-          {EXAMPLE_QUESTIONS.map((q) => (
+        <div className="mt-3 border-t border-white/10">
+          {EXAMPLE_QUESTIONS.map((q, i) => (
             <button
               key={q.label}
               type="button"
               onClick={() => onPick(q.query)}
-              className="group inline-flex items-center gap-2 rounded-xl border border-line bg-panel/50 px-3.5 py-2 text-[12.5px] text-soft transition-colors hover:border-accent/40 hover:bg-panel2 hover:text-ink"
+              className="group flex w-full items-center justify-between gap-3 border-b border-white/10 px-3 py-3 text-left transition-colors hover:bg-white"
             >
-              {q.label}
+              <span className="flex items-baseline gap-3">
+                <span className="font-mono text-[9px] text-white/30 group-hover:text-black/50">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
+                <span className="text-[11.5px] text-white/70 group-hover:text-black">{q.label}</span>
+              </span>
               <Icon
                 name="arrow-right"
                 size={13}
-                className="text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-accent"
+                className="shrink-0 text-white/30 transition-transform group-hover:translate-x-0.5 group-hover:text-black"
               />
             </button>
           ))}
         </div>
       </div>
 
-      <div className="mt-8 grid gap-2 sm:grid-cols-3">
+      <div className="mt-10 grid grid-cols-3 divide-x divide-white/10 border-t border-white/10">
         {[
-          { icon: "database" as const, t: "223 chunk", d: "3 dokumen terindeks" },
-          { icon: "layers" as const, t: "25 → 5", d: "kandidat → konteks" },
-          { icon: "shield" as const, t: "100%", d: "presisi sitasi" },
+          { n: "223", l: "chunk terindeks" },
+          { n: "25 → 5", l: "kandidat → konteks" },
+          { n: "100%", l: "presisi sitasi" },
         ].map((s) => (
-          <div key={s.t} className="rounded-xl border border-line bg-panel/40 px-3.5 py-3">
-            <Icon name={s.icon} size={16} className="text-accent" />
-            <p className="mt-2 font-display text-[15px] font-semibold text-ink">{s.t}</p>
-            <p className="text-[11px] text-faint">{s.d}</p>
+          <div key={s.l} className="px-4 py-4">
+            <p className="font-display text-[clamp(20px,4vw,32px)] uppercase leading-none text-white">
+              {s.n}
+            </p>
+            <p className="mt-2 text-[8.5px] uppercase tracking-[0.2em] text-white/35">{s.l}</p>
           </div>
         ))}
       </div>
@@ -274,32 +286,34 @@ export function AskPage() {
         {messages.length === 0 ? (
           <EmptyState onPick={(q) => void submit(q)} />
         ) : (
-          <div className="space-y-7 py-7">
+          <div className="space-y-9 py-8">
             {messages.map((m) =>
               m.role === "user" ? (
                 <div key={m.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-2xl rounded-br-md border border-line bg-panel2 px-4 py-2.5 text-[14.5px] leading-relaxed text-ink">
+                  <div className="max-w-[85%] bg-white px-4 py-3 text-[13px] leading-relaxed text-black">
                     {m.content}
                   </div>
                 </div>
               ) : (
                 <div key={m.id} className="animate-fade-up">
                   <div className="flex items-center gap-2.5">
-                    <span className="grid h-7 w-7 place-items-center rounded-lg border border-line bg-panel2 font-display text-[12px] font-bold text-accent">
-                      Z
-                    </span>
-                    <span className="font-display text-[12.5px] font-semibold text-soft">Zenos</span>
-                    {m.streaming && <span className="text-[11px] text-faint">menjawab…</span>}
+                    <span className="h-2 w-2 rotate-45 bg-white" />
+                    <span className="text-[9px] uppercase tracking-[0.3em] text-white/60">Zenos</span>
+                    {m.streaming && (
+                      <span className="font-mono text-[9px] uppercase tracking-[0.2em] text-white/30">
+                        menjawab…
+                      </span>
+                    )}
                   </div>
 
-                  <div className="mt-3 pl-9">
+                  <div className="mt-4 sm:pl-5">
                     {m.streaming && m.content === "" ? (
                       <Thinking />
                     ) : (
                       <>
                         {m.error ? (
-                          <div className="flex items-start gap-2 rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-3 text-[13px] text-danger">
-                            <Icon name="alert" size={15} className="mt-0.5 shrink-0" />
+                          <div className="flex items-start gap-2 border border-danger/40 px-3.5 py-3 text-[12.5px] text-danger">
+                            <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
                             <span>{m.content}</span>
                           </div>
                         ) : (
@@ -332,8 +346,8 @@ export function AskPage() {
         )}
       </div>
 
-      <div className="sticky bottom-0 -mx-4 mt-2 bg-gradient-to-t from-void via-void/95 to-transparent px-4 pb-5 pt-6 sm:-mx-6 sm:px-6">
-        <div className="rounded-2xl border border-line bg-panel/90 p-2 shadow-card backdrop-blur-xl focus-within:border-accent/40">
+      <div className="sticky bottom-0 -mx-4 mt-2 bg-gradient-to-t from-black via-black/95 to-transparent px-4 pb-5 pt-6 sm:-mx-6 sm:px-6">
+        <div className="border border-white/20 bg-black transition-colors focus-within:border-white">
           <div className="flex items-end gap-2">
             <textarea
               ref={textareaRef}
@@ -347,15 +361,15 @@ export function AskPage() {
               }}
               rows={1}
               placeholder="Tanyakan apa saja tentang korpus…"
-              className="max-h-40 flex-1 resize-none bg-transparent px-3 py-2.5 text-[14.5px] text-ink outline-none placeholder:text-faint"
+              className="max-h-40 flex-1 resize-none bg-transparent px-3.5 py-3 text-[13px] text-white outline-none placeholder:text-white/25"
             />
             {isStreaming ? (
               <button
                 type="button"
                 onClick={stop}
-                className="mb-0.5 inline-flex h-10 items-center gap-1.5 rounded-xl border border-line bg-panel2 px-3 text-[12.5px] font-medium text-soft transition-colors hover:text-ink"
+                className="m-1 inline-flex h-9 items-center gap-2 border border-white/25 px-3 text-[9.5px] font-medium uppercase tracking-[0.2em] text-white/70 transition-colors hover:border-white hover:text-white"
               >
-                <Icon name="stop" size={14} />
+                <Icon name="stop" size={12} />
                 Stop
               </button>
             ) : (
@@ -363,16 +377,16 @@ export function AskPage() {
                 type="button"
                 onClick={() => void submit(input)}
                 disabled={!input.trim()}
-                className="mb-0.5 inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-accent to-accentSoft px-4 text-[13px] font-semibold text-void transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                className="m-1 inline-flex h-9 items-center gap-2 bg-white px-4 text-[9.5px] font-semibold uppercase tracking-[0.2em] text-black transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-30"
               >
-                <Icon name="send" size={15} />
                 Kirim
+                <Icon name="arrow-right" size={13} />
               </button>
             )}
           </div>
         </div>
-        <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-[10.5px] text-faint">
-          <Icon name="shield" size={11} />
+        <p className="mt-2.5 flex items-center justify-center gap-1.5 text-center text-[8.5px] uppercase tracking-[0.18em] text-white/30">
+          <Icon name="shield" size={10} />
           Jawaban dibatasi pada konteks terverifikasi · Enter kirim · Shift+Enter baris baru
         </p>
       </div>

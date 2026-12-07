@@ -19,29 +19,31 @@ export function TopBar({
   const { newChat } = useChat();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-void/80 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-black/80 backdrop-blur-xl">
       <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
         <button
           type="button"
           onClick={onMenu}
-          className="grid h-9 w-9 place-items-center rounded-lg border border-line bg-panel/60 text-soft transition-colors hover:text-ink lg:hidden"
+          className="grid h-9 w-9 place-items-center border border-white/15 text-white/60 transition-colors hover:border-white/40 hover:text-white lg:hidden"
           aria-label="Buka menu"
         >
-          <Icon name="menu" size={17} />
+          <Icon name="menu" size={16} />
         </button>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="hidden text-[11px] font-medium uppercase tracking-[0.18em] text-faint sm:inline">
+          <div className="flex items-center gap-2.5">
+            <span className="hidden text-[9px] uppercase tracking-[0.3em] text-white/30 sm:inline">
               Zenos
             </span>
-            <Icon name="chevron-right" size={12} className="hidden text-faint sm:inline" />
-            <h1 className="truncate font-display text-[15px] font-semibold tracking-tight text-ink">
+            <span className="hidden text-white/20 sm:inline">/</span>
+            <h1 className="truncate font-display text-[19px] uppercase leading-none tracking-[0.04em] text-white">
               {title}
             </h1>
           </div>
           {subtitle && (
-            <p className="mt-0.5 truncate text-[11.5px] text-muted">{subtitle}</p>
+            <p className="mt-1 truncate text-[10px] uppercase tracking-[0.16em] text-white/30">
+              {subtitle}
+            </p>
           )}
         </div>
 
@@ -54,9 +56,9 @@ export function TopBar({
                 newChat();
                 navigate("/ask");
               }}
-              className="hidden items-center gap-1.5 rounded-lg border border-line bg-panel/70 px-3 py-2 text-[12px] font-medium text-soft transition-colors hover:border-accent/40 hover:text-ink sm:inline-flex"
+              className="hidden items-center gap-2 border border-white/20 px-3 py-2 text-[9.5px] font-medium uppercase tracking-[0.2em] text-white/70 transition-colors hover:bg-white hover:text-black sm:inline-flex"
             >
-              <Icon name="plus" size={14} className="text-accent" />
+              <Icon name="plus" size={12} />
               Baru
             </button>
           )}
