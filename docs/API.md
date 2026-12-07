@@ -544,7 +544,7 @@ Docs interaktif di `http://localhost:8000/docs`. Pipeline dimuat **lazy** pada r
 | GET | `/info` | — | Konfigurasi aktif (provider, model, reranker, candidates, top_n) |
 | POST | `/search` | `{"query": "...", "top_k": 5}` | Retrieval + rerank saja (tanpa LLM) |
 | POST | `/answer` | `{"query": "..."}` | Jawaban grounded + sitasi tervalidasi |
-| POST | `/answer/stream` | `{"query": "..."}` | **SSE**: event `delta` (teks), lalu `done` (citations, grounded, `ttft_ms`) |
+| POST | `/answer/stream` | `{"query": "..."}` | **SSE**: event `delta` (teks), lalu `done` (citations, sources, grounded, `ttft_ms`) |
 
 Contoh:
 

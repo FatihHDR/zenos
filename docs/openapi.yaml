@@ -224,10 +224,10 @@ paths:
           `{"type":"delta","text":"..."}`
         * `done` — penutup, berisi metadata:
           `{"type":"done","ttft_ms":242.9,"grounded":true,"refused":false,`
-          `"citations":[...],"context_chunk_ids":[...]}`
+          `"citations":[...],"context_chunk_ids":[...],"sources":[...]}`
 
         `ttft_ms` = waktu dari mulai request sampai token pertama (retrieval + rerank
-        + first token). Sitasi baru tersedia di event `done`.
+        + first token). Sitasi dan potongan konteks (`sources`) tersedia di event `done`.
       operationId: postAnswerStream
       requestBody:
         required: true
@@ -255,7 +255,7 @@ paths:
 
                     data: {"type": "delta", "text": "didasarkan pada persetujuan."}
 
-                    data: {"type": "done", "ttft_ms": 242.9, "grounded": true, "refused": false, "citations": [{"source_name": "legal_uu_pdp_2022.md", "page_number": 1, "chunk_id": "legal_uu_pdp_2022.md::p1::c0"}], "context_chunk_ids": ["legal_uu_pdp_2022.md::p1::c0"]}
+                    data: {"type": "done", "ttft_ms": 242.9, "grounded": true, "refused": false, "citations": [{"source_name": "legal_uu_pdp_2022.md", "page_number": 1, "chunk_id": "legal_uu_pdp_2022.md::p1::c0"}], "context_chunk_ids": ["legal_uu_pdp_2022.md::p1::c0"], "sources": [{"chunk_id": "legal_uu_pdp_2022.md::p1::c0", "source_name": "legal_uu_pdp_2022.md", "page_number": 1, "score": 0.873, "original_score": 0.032, "text": "Pemrosesan Data Pribadi wajib didasarkan pada persetujuan."}]}
         '422':
           $ref: '#/components/responses/ValidationError'
 
@@ -468,6 +468,27 @@ components:
           type: array
           items:
             type: string
+        sources:
+          type: array
+          description: Potongan konteks hasil rerank, agar klien bisa menampilkan sumber tanpa retrieval ulang.
+          items:
+            type: object
+            required: [chunk_id, score, text]
+            properties:
+              chunk_id:
+                type: string
+              source_name:
+                type: [string, "null"]
+              page_number:
+                type: [integer, "null"]
+              score:
+                type: number
+                format: float
+              original_score:
+                type: [number, "null"]
+                format: float
+              text:
+                type: string
 
     Error:
       type: object

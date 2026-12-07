@@ -54,3 +54,7 @@ htmlcov/
 .commandcode/
 
 PRD.md
+
+# Node / Frontend
+node_modules/
+.vite/
