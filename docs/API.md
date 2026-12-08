@@ -544,7 +544,7 @@ Docs interaktif di `http://localhost:8000/docs`. Pipeline dimuat **lazy** pada r
 | GET | `/info` | — | Konfigurasi aktif (provider, model, reranker, candidates, top_n) |
 | POST | `/search` | `{"query": "...", "top_k": 5}` | Retrieval + rerank saja (tanpa LLM) |
 | POST | `/answer` | `{"query": "..."}` | Jawaban grounded + sitasi tervalidasi |
-| POST | `/answer/stream` | `{"query": "..."}` | **SSE**: event `delta` (teks), lalu `done` (citations, grounded, `ttft_ms`) |
+| POST | `/answer/stream` | `{"query": "..."}` | **SSE**: event `delta` (teks), lalu `done` (citations, `sources`, grounded, `ttft_ms`) |
 
 Contoh:
 
@@ -563,6 +563,40 @@ SSE). FastAPI juga menyediakan spec otomatis di `/openapi.json` dan UI di `/docs
 Dijaga dari *drift* oleh `tests/test_openapi_spec.py`.
 
 Batasan: belum ada autentikasi — jangan diekspos ke publik tanpa reverse proxy + auth.
+
+### Menghubungkan frontend browser (mis. Vercel)
+
+CORS sudah aktif lewat env `CORS_ORIGINS` (default `*`, artinya semua origin boleh fetch).
+Untuk frontend yang di-deploy ke Vercel (origin `https://...`), backend ini berjalan di PC
+lokal — jadi ada satu jebakan: **browser memblokir *mixed content*** (halaman HTTPS memanggil
+backend HTTP). Dua jalur yang benar:
+
+1. **Demo di mesin yang sama (paling ringan).** Buka frontend Vercel di PC yang sama dengan
+   backend, lalu arahkan frontend ke `http://localhost:8010`. Chrome/Firefox menganggap
+   `localhost` sebagai konteks aman, jadi fetch lintas-origin ke localhost diizinkan.
+
+   ```bash
+   python scripts/serve.py --port 8010
+   # frontend: NEXT_PUBLIC_API_URL=http://localhost:8010  (atau VITE_...)
+   ```
+
+2. **Publik (bisa diakses orang lain / HP).** Backend lokal perlu URL HTTPS publik. Pakai
+   tunnel, lalu arahkan frontend ke URL tunnel itu.
+
+   * **cloudflared** (tanpa akun, URL acak tiap start):
+     ```bash
+     cloudflared tunnel --url http://localhost:8010
+     # -> https://<random>.trycloudflare.com
+     ```
+   * **Tailscale Funnel** (sudah terpasang, URL stabil, butuh login + izin funnel di ACL):
+     ```bash
+     sudo tailscale up
+     tailscale funnel --bg 8010
+     # -> https://<mesin>.<tailnet>.ts.net
+     ```
+
+   Setelah itu isi `.env` backend dengan origin frontend bila ingin membatasi, mis.
+   `CORS_ORIGINS=https://zenos.vercel.app`.
 
 ---
 

@@ -6,6 +6,7 @@ import time
 from typing import Iterator, List, Tuple
 
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
 from api.deps import get_pipeline
@@ -29,6 +30,15 @@ app = FastAPI(
     title="Zenos API",
     version="0.1.0",
     description="Hybrid RAG (dense+sparse RRF) + cross-encoder rerank + grounded cited answers.",
+)
+
+_origins = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_origins,
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 
@@ -115,6 +125,17 @@ def answer_stream(
 
         result = pipeline.generator.finalize(request.query, reranked, "".join(parts))
         ttft_ms = ((first_token or time.perf_counter()) - start) * 1000
+        sources = [
+            {
+                "chunk_id": r.chunk_id,
+                "source_name": r.payload.get("source_name"),
+                "page_number": r.payload.get("page_number"),
+                "score": r.score,
+                "original_score": r.original_score,
+                "text": r.text,
+            }
+            for r in reranked
+        ]
         done = {
             "type": "done",
             "ttft_ms": round(ttft_ms, 1),
@@ -122,6 +143,7 @@ def answer_stream(
             "refused": result.refused,
             "citations": [c.model_dump() for c in result.citations],
             "context_chunk_ids": result.context_chunk_ids,
+            "sources": sources,
         }
         yield f"data: {json.dumps(done, ensure_ascii=False)}\n\n"
 

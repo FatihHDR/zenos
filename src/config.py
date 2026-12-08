@@ -56,6 +56,9 @@ class Settings(BaseSettings):
     answer_temperature: float = Field(default=0.0, alias="ANSWER_TEMPERATURE")
     answer_max_tokens: int = Field(default=1024, alias="ANSWER_MAX_TOKENS")
 
+    # CORS (browser fetch dari origin lain, mis. frontend Vercel)
+    cors_origins: str = Field(default="*", alias="CORS_ORIGINS")
+
     # Storage Paths
     data_dir: Path = Field(default=Path("./data"), alias="DATA_DIR")
     cache_dir: Optional[Path] = Field(default=None, alias="CACHE_DIR")

@@ -224,7 +224,7 @@ paths:
           `{"type":"delta","text":"..."}`
         * `done` — penutup, berisi metadata:
           `{"type":"done","ttft_ms":242.9,"grounded":true,"refused":false,`
-          `"citations":[...],"context_chunk_ids":[...]}`
+          `"citations":[...],"context_chunk_ids":[...],"sources":[...]}`
 
         `ttft_ms` = waktu dari mulai request sampai token pertama (retrieval + rerank
         + first token). Sitasi baru tersedia di event `done`.
@@ -446,8 +446,8 @@ components:
     StreamDoneEvent:
       type: object
       title: StreamDoneEvent
-      required: [type, ttft_ms, grounded, refused, citations, context_chunk_ids]
-      description: Event penutup berisi metadata jawaban.
+      required: [type, ttft_ms, grounded, refused, citations, context_chunk_ids, sources]
+      description: Event penutup berisi metadata jawaban beserta chunk konteks yang dipakai.
       properties:
         type:
           type: string
@@ -468,6 +468,11 @@ components:
           type: array
           items:
             type: string
+        sources:
+          type: array
+          description: Chunk konteks hasil rerank yang benar-benar dikirim ke LLM.
+          items:
+            $ref: '#/components/schemas/SearchHit'
 
     Error:
       type: object

@@ -119,3 +119,5 @@ def test_answer_stream_sse(client):
     assert '"type": "delta"' in text
     assert '"type": "done"' in text
     assert '"grounded": true' in text
+    assert '"sources":' in text
+    assert '"chunk_id": "c0"' in text

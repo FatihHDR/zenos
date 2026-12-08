@@ -343,6 +343,7 @@ python scripts/ask.py --query "Apa saja asas Pelindungan Data Pribadi menurut UU
 
 # 5. API
 python scripts/serve.py --port 8010        # docs di http://127.0.0.1:8010/docs
+#    CORS sudah aktif (CORS_ORIGINS, default "*"); cara hubungkan frontend Vercel lihat docs/API.md §5b
 
 # 6. Evaluasi
 python scripts/evaluate_recall.py --mode hybrid --k 25
