@@ -13,7 +13,7 @@ import pytest
 from build_eval_set import QUESTIONS, build_sample_eval_set
 from sample_corpus import load_corpus, resolve_anchors
 
-EVAL_DIR = Path(__file__).parent.parent / "data" / "eval"
+EVAL_DIR = Path(__file__).resolve().parents[2] / "data" / "eval"
 MIN_CORPUS_CHUNKS = 100
 
 

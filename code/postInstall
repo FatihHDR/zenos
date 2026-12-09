@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Code Ocean postInstall script — runs once at image build time.
+#
+# Its job is to make the run *offline-safe*: the BGE-M3 embedder and the
+# bge-reranker cross-encoder are ~4.5 GiB of weights that would otherwise be
+# downloaded the first time the pipeline touches them. Code Ocean forbids
+# network access during a Reproducible Run, so anything fetched at run time
+# fails verification.
+#
+# Constraints (from the Code Ocean docs):
+#   * no sudo, no /code or /data access — only /opt and the image itself
+#   * the environment folder is capped at 100 MB, so the weights live in
+#     /opt/models and are referenced through HF_HOME at run time
+#
+# Paste this into Environment Editor -> Post-Install Script. It is kept in the
+# repository so the environment is reviewable rather than click-configured.
+set -euo pipefail
+
+export HF_HOME=/opt/models
+export HF_HUB_DISABLE_XET=1
+# huggingface_hub puts repositories under $HF_HOME/hub; pass that path
+# explicitly so the build writes exactly where the runtime reads.
+HUB_CACHE="${HF_HOME}/hub"
+mkdir -p "${HUB_CACHE}"
+
+python -m pip install --no-cache-dir --upgrade "huggingface_hub[cli]"
+
+# Pinned revisions: a moving `main` would make two builds differ, and the
+# capsule is supposed to reproduce one specific environment.
+huggingface-cli download BAAI/bge-m3 \
+    --revision 5617a9f61b028005a4858fdac845db406aefb181 \
+    --cache-dir "${HUB_CACHE}"
+
+huggingface-cli download BAAI/bge-reranker-v2-m3 \
+    --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e \
+    --cache-dir "${HUB_CACHE}"
+
+# Fail the build, not the run, if the weights did not land.
+python - <<'PY'
+from pathlib import Path
+
+cache = Path("/opt/models/hub")
+for repo in ("BAAI/bge-m3", "BAAI/bge-reranker-v2-m3"):
+    d = cache / ("models--" + repo.replace("/", "--"))
+    snapshots = sorted((d / "snapshots").iterdir()) if d.is_dir() else []
+    if not snapshots:
+        raise SystemExit(f"postInstall: {repo} has no snapshot under {d}")
+    weights = [p for p in snapshots[0].rglob("*") if p.suffix in (".bin", ".safetensors")]
+    if not weights:
+        raise SystemExit(f"postInstall: {repo} snapshot has no weights under {snapshots[0]}")
+    total = sum(p.stat().st_size for p in weights) / 2**30
+    print(f"postInstall: {repo} ok ({total:.2f} GiB)")
+PY

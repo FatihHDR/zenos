@@ -21,7 +21,7 @@ measured here; they do not differ between Scenarios 1 and 2.
 
 Usage:
     python scripts/evaluate_scenarios.py --scenarios 1,2
-    python scripts/evaluate_scenarios.py --out results/scenarios.json
+    python scripts/evaluate_scenarios.py --out ../results/scenarios.json
 """
 
 import argparse
@@ -32,8 +32,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "data" / "eval"))
+CODE_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CODE_ROOT / "src"))
+sys.path.insert(0, str(CODE_ROOT.parent / "data" / "eval"))
 
 from rich.console import Console  # noqa: E402
 from rich.panel import Panel  # noqa: E402

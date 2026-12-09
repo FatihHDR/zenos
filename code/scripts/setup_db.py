@@ -19,6 +19,12 @@ console = Console()
 
 def setup_database(collection_name: str = None, recreate: bool = False, use_memory: bool = False):
     target_collection = collection_name or settings.qdrant_collection_name
+    if use_memory or settings.qdrant_use_local_memory:
+        mode = "In-Memory"
+    elif settings.qdrant_local_path:
+        mode = f"Embedded ({settings.qdrant_local_path})"
+    else:
+        mode = f"{settings.qdrant_host}:{settings.qdrant_port}"
     recreate_style = "bold red" if recreate else "bold blue"
     console.print(
         Panel.fit(
@@ -26,7 +32,7 @@ def setup_database(collection_name: str = None, recreate: bool = False, use_memo
             f"Collection: [yellow]{target_collection}[/yellow]\n"
             f"Dense Vector: [green]{settings.dense_vector_name}[/green] (dim: {settings.embedding_dimension})\n"
             f"Sparse Vector: [green]{settings.sparse_vector_name}[/green] (BM25 / Lexical)\n"
-            f"Mode: {'In-Memory' if use_memory else f'{settings.qdrant_host}:{settings.qdrant_port}'}\n"
+            f"Mode: {mode}\n"
             f"Recreate: [{recreate_style}]{recreate}[/{recreate_style}]",
             title="Database Setup",
         )

@@ -16,6 +16,7 @@ belum ada HTTP/REST API — jadi ada dua lapis interface yang tersedia:
 ```
 src/
   config.py                     # Settings (env) -> singleton `settings`
+  paths.py                      # CODE_ROOT / DATA_DIR / RESULTS_DIR (code/ + data/ layout)
   models.py                     # Pydantic domain models
   db/qdrant.py                  # QdrantManager, HybridSearchResult
   embeddings/bge_m3.py          # BGEM3EmbeddingExtractor, SparseVectorData

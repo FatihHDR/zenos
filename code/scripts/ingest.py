@@ -19,6 +19,7 @@ from embeddings.bge_m3 import BGEM3EmbeddingExtractor
 from ingestion.chunker import TokenChunker
 from ingestion.parser import DocumentParser
 from ingestion.pipeline import IngestionPipeline
+from paths import SAMPLE_DOCS_DIR
 
 console = Console()
 
@@ -31,6 +32,12 @@ def run_ingestion(
 ):
     target_collection = collection_name or settings.qdrant_collection_name
     path = Path(input_path)
+    if settings.qdrant_use_local_memory:
+        qdrant_target = "In-Memory"
+    elif settings.qdrant_local_path:
+        qdrant_target = f"Embedded ({settings.qdrant_local_path})"
+    else:
+        qdrant_target = f"{settings.qdrant_host}:{settings.qdrant_port}"
 
     if not path.exists():
         console.print(f"[bold red]Error: Path '{input_path}' does not exist.[/bold red]")
@@ -43,7 +50,7 @@ def run_ingestion(
             f"Collection: [magenta]{target_collection}[/magenta]\n"
             f"Chunk Size: [green]{settings.chunk_size} tokens[/green] (overlap: [green]{settings.chunk_overlap}[/green])\n"
             f"Embedding Model: [cyan]{settings.dense_model_name}[/cyan] (Dense + Sparse)\n"
-            f"Qdrant Target: {'In-Memory' if use_memory else f'{settings.qdrant_host}:{settings.qdrant_port}'}",
+            f"Qdrant Target: {qdrant_target}",
             title="Ingestion Configuration",
         )
     )
@@ -116,14 +123,14 @@ def run_ingestion(
 
 if __name__ == "__main__":
     cli_parser = argparse.ArgumentParser(description="Ingest documents into Zenos RAG DB")
-    cli_parser.add_argument("--path", "-p", type=str, default="data/sample_docs", help="File or directory path to ingest")
+    cli_parser.add_argument("--path", "-p", type=str, default=None, help="File or directory path to ingest (default: data/sample_docs)")
     cli_parser.add_argument("--collection", "-c", type=str, default=None, help="Qdrant collection name")
     cli_parser.add_argument("--recreate", action="store_true", help="Recreate Qdrant collection before ingestion")
     cli_parser.add_argument("--memory", action="store_true", help="Use in-memory Qdrant database")
 
     args = cli_parser.parse_args()
     run_ingestion(
-        input_path=args.path,
+        input_path=args.path or str(SAMPLE_DOCS_DIR),
         collection_name=args.collection,
         recreate_db=args.recreate,
         use_memory=args.memory,

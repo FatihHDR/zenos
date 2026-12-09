@@ -18,8 +18,8 @@ Requires **both** Qdrant and the LLM endpoint:
     kubectl -n zenos port-forward svc/nine-router 20128:20128
 
 Usage:
-    python scripts/evaluate_generation.py --scenarios 4 --out results/generation-4.json
-    python scripts/evaluate_generation.py --scenarios 3 --out results/generation-3.json
+    python scripts/evaluate_generation.py --scenarios 4 --out ../results/generation-4.json
+    python scripts/evaluate_generation.py --scenarios 3 --out ../results/generation-3.json
 """
 
 import argparse
@@ -29,8 +29,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "data" / "eval"))
+CODE_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CODE_ROOT / "src"))
+sys.path.insert(0, str(CODE_ROOT.parent / "data" / "eval"))
 
 from rich.console import Console  # noqa: E402
 from rich.panel import Panel  # noqa: E402

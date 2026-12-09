@@ -15,14 +15,34 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, List, Optional, Sequence
 
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "src") not in sys.path:
-    sys.path.insert(0, str(ROOT / "src"))
+
+def _code_root() -> Path:
+    """Locate the ``code/`` directory that holds ``src/``.
+
+    This module lives in ``data/eval``, which is not inside the code tree, so the
+    import path cannot be derived from ``__file__`` alone. The parent-of-parent
+    of ``data/eval`` holds ``code/`` in both layouts: locally that is the
+    repository root, and in a Code Ocean capsule the data pane is ``/data`` so
+    the same expression yields ``/code``. No environment branching needed.
+    """
+    here = Path(__file__).resolve()
+    candidate = here.parents[2] / "code"
+    if (candidate / "src" / "ingestion" / "parser.py").is_file():
+        return candidate
+    raise RuntimeError(
+        f"Could not locate code/src/ingestion/parser.py from {here}; "
+        f"expected {candidate} to be the code root."
+    )
+
+
+CODE_ROOT = _code_root()
+if str(CODE_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(CODE_ROOT / "src"))
 
 from ingestion.chunker import TokenChunker  # noqa: E402
 from ingestion.parser import DocumentParser  # noqa: E402
 
-SAMPLE_DIR = ROOT / "data" / "sample_docs"
+SAMPLE_DIR = Path(__file__).resolve().parent.parent / "sample_docs"
 
 
 @dataclass(frozen=True)

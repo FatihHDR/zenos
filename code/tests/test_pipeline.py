@@ -1,11 +1,11 @@
 """End-to-end integration tests for IngestionPipeline with in-memory Qdrant."""
 
-from pathlib import Path
 from db.qdrant import QdrantManager
 from embeddings.bge_m3 import BGEM3EmbeddingExtractor
 from ingestion.chunker import TokenChunker
 from ingestion.parser import DocumentParser
 from ingestion.pipeline import IngestionPipeline
+from paths import SAMPLE_DOCS_DIR
 
 
 def test_end_to_end_ingestion_pipeline():
@@ -26,14 +26,14 @@ def test_end_to_end_ingestion_pipeline():
     pipeline.prepare_db(recreate=True)
 
     # Test ingesting markdown document
-    md_path = Path("data/sample_docs/legal_uu_pdp_2022.md")
+    md_path = SAMPLE_DOCS_DIR / "legal_uu_pdp_2022.md"
     result = pipeline.ingest_file(md_path)
     assert result.success is True
     assert result.num_chunks >= 1
     assert result.source_name == "legal_uu_pdp_2022.md"
 
     # Test ingesting PDF document
-    pdf_path = Path("data/sample_docs/os_paging_overview.pdf")
+    pdf_path = SAMPLE_DOCS_DIR / "os_paging_overview.pdf"
     pdf_result = pipeline.ingest_file(pdf_path)
     assert pdf_result.success is True
     assert pdf_result.num_chunks == 2

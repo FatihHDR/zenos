@@ -5,6 +5,8 @@ from typing import Optional
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from paths import DATA_DIR
+
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables or .env file."""
@@ -60,7 +62,7 @@ class Settings(BaseSettings):
     cors_origins: str = Field(default="*", alias="CORS_ORIGINS")
 
     # Storage Paths
-    data_dir: Path = Field(default=Path("./data"), alias="DATA_DIR")
+    data_dir: Path = Field(default=DATA_DIR, alias="DATA_DIR")
     cache_dir: Optional[Path] = Field(default=None, alias="CACHE_DIR")
 
 

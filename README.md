@@ -95,7 +95,7 @@ flowchart TB
 Dua tahap penyaringan itu — **fusion** (dense + sparse → RRF) dan **reranking**
 (25 → 5) — masing-masing bisa dimatikan lewat konfigurasi, justru supaya kontribusinya bisa
 diukur secara terpisah (`RETRIEVAL_MODE`, `RERANK_ENABLED`, atau flag di
-`scripts/evaluate_scenarios.py`).
+`code/scripts/evaluate_scenarios.py`).
 
 ### Alur satu permintaan
 
@@ -130,15 +130,15 @@ sequenceDiagram
 
 | Lapisan | Modul | Isi |
 | --- | --- | --- |
-| Ingestion | `src/ingestion/` | `DocumentParser` (PDF per halaman, Markdown pada penanda `---page---`), `TokenChunker` (512 token, overlap 100, `cl100k_base`), `IngestionPipeline` |
-| Embedding | `src/embeddings/bge_m3.py` | `BGE-M3` → dense 1024 (L2-normalized) + sparse terlatih, dalam satu inferensi |
-| Penyimpanan | `src/db/qdrant.py` | `QdrantManager`: satu koleksi dengan named vector `dense` + `sparse`, `search_dense` / `search_sparse` / `search_hybrid_rrf` (prefetch + `Fusion.RRF`) |
-| Retrieval | `src/retrieval/` | `rrf.py` (RRF murni Python, untuk tes silang), `llama_retrievers.py` (retriever dense/sparse/RRF sebagai `BaseRetriever` LlamaIndex), `metrics.py` (Recall@k, MRR) |
-| Reranking | `src/reranking/reranker.py` | `LocalCrossEncoderReranker` (`bge-reranker-v2-m3`) & `CohereReranker`; `get_reranker()` memilih backend |
-| Generasi | `src/generation/` | `GroundedQAPipeline` (retrieve → `select_context` → generate), `GroundedGenerator`, `prompts.py` (`CITATION_PATTERN`, deteksi penolakan) |
-| API | `src/api/` | FastAPI: `/`, `/health`, `/info`, `/search`, `/answer`, `/answer/stream` |
-| Evaluasi | `scripts/`, `data/eval/` | `evaluate_recall.py`, `evaluate_scenarios.py`, `benchmark_ttft.py`, `evaluate_ragas.py`, eval set berbasis *anchor* |
-| Deployment | `deploy/k8s/` | `namespace`, `qdrant` (StatefulSet + PVC), `nine-router` (+ PVC terpisah), `api`, `kustomization` |
+| Ingestion | `code/src/ingestion/` | `DocumentParser` (PDF per halaman, Markdown pada penanda `---page---`), `TokenChunker` (512 token, overlap 100, `cl100k_base`), `IngestionPipeline` |
+| Embedding | `code/src/embeddings/bge_m3.py` | `BGE-M3` → dense 1024 (L2-normalized) + sparse terlatih, dalam satu inferensi |
+| Penyimpanan | `code/src/db/qdrant.py` | `QdrantManager`: satu koleksi dengan named vector `dense` + `sparse`, `search_dense` / `search_sparse` / `search_hybrid_rrf` (prefetch + `Fusion.RRF`) |
+| Retrieval | `code/src/retrieval/` | `rrf.py` (RRF murni Python, untuk tes silang), `llama_retrievers.py` (retriever dense/sparse/RRF sebagai `BaseRetriever` LlamaIndex), `metrics.py` (Recall@k, MRR) |
+| Reranking | `code/src/reranking/reranker.py` | `LocalCrossEncoderReranker` (`bge-reranker-v2-m3`) & `CohereReranker`; `get_reranker()` memilih backend |
+| Generasi | `code/src/generation/` | `GroundedQAPipeline` (retrieve → `select_context` → generate), `GroundedGenerator`, `prompts.py` (`CITATION_PATTERN`, deteksi penolakan) |
+| API | `code/src/api/` | FastAPI: `/`, `/health`, `/info`, `/search`, `/answer`, `/answer/stream` |
+| Evaluasi | `code/scripts/`, `data/eval/` | `evaluate_recall.py`, `evaluate_scenarios.py`, `benchmark_ttft.py`, `evaluate_ragas.py`, eval set berbasis *anchor* |
+| Deployment | `code/deploy/k8s/` | `namespace`, `qdrant` (StatefulSet + PVC), `nine-router` (+ PVC terpisah), `api`, `kustomization` |
 
 ---
 
@@ -151,13 +151,13 @@ sequenceDiagram
 | Reranker | Cohere Rerank 3 | **lokal `bge-reranker-v2-m3`**; Cohere tetap tersedia (`RERANK_PROVIDER=cohere`) | bisa jalan tanpa API key; **catatan: terlalu lambat di CPU mesin ini, lihat §7** |
 | LLM | Claude (Anthropic) | **`smp/claude-haiku-5-5`** via endpoint OpenAI-compatible (9router) | endpoint yang tersedia; kualitas vs Sonnet belum diuji |
 | Orkestrasi | LlamaIndex | pipeline produksi memanggil `QdrantManager` langsung; wrapper LlamaIndex ada di `llama_retrievers.py` | metadata chunk (`doc_id`, `page_number`, `chunk_id`) tetap eksplisit untuk validasi sitasi |
-| Serving | FastAPI | FastAPI + spesifikasi **OpenAPI 3.1** (`docs/openapi.yaml`) | bisa langsung diimpor ke Apidog/Postman |
+| Serving | FastAPI | FastAPI + spesifikasi **OpenAPI 3.1** (`code/docs/openapi.yaml`) | bisa langsung diimpor ke Apidog/Postman |
 
 ---
 
 ## 5. Korpus
 
-Dibangun ulang secara reproducible oleh `scripts/fetch_corpus.py` (satu perintah:
+Dibangun ulang secara reproducible oleh `code/scripts/fetch_corpus.py` (satu perintah:
 unduh → konversi → potong → lapor).
 
 | Dokumen | Halaman | Chunk | Token | Sumber & lisensi |
@@ -323,9 +323,15 @@ Rincian TTFT: reranker menyumbang ~54 s (55,3 s vs 1,5 s retrieval); LLM sampai 
 
 ## 8. Cara menjalankan
 
+Repo ini disusun sebagai `code/` + `data/` bersaudara — bentuk yang sama dengan capsule
+Code Ocean (`/code` + `/data`), jadi satu set path relatif berlaku di keduanya. Semua
+perintah di bawah dijalankan dari dalam `code/`.
+
 ```bash
+cd code
+
 # 1. Dependensi
-python -m venv .venv && .venv/bin/pip install -r requirements.txt
+python -m venv ../.venv && ../.venv/bin/pip install -r requirements.txt
 cp .env.example .env      # lalu isi kredensial
 
 # 2. Korpus (reproducible dari sumber publik)
@@ -333,6 +339,8 @@ python scripts/fetch_corpus.py
 
 # 3. Qdrant: via Docker Compose (paling ringan) …
 docker compose up -d qdrant
+#    … atau embedded tanpa server (dipakai capsule Code Ocean):
+#    export QDRANT_LOCAL_PATH=/tmp/qdrant
 #    … atau di cluster, lalu teruskan portnya:
 #    kubectl -n zenos port-forward svc/qdrant 6333:6333 6334:6334
 
@@ -347,45 +355,59 @@ python scripts/serve.py --port 8010        # docs di http://127.0.0.1:8010/docs
 
 # 6. Evaluasi
 python scripts/evaluate_recall.py --mode hybrid --k 25
-python scripts/evaluate_scenarios.py --scenarios 1,2 --out results/scenarios-1-2.json
-python scripts/evaluate_scenarios.py --scenarios 4 --out results/scenarios-4.json
-python scripts/evaluate_scenarios.py --scenarios 3 --out results/scenarios-3.json
+python scripts/evaluate_scenarios.py --scenarios 1,2 --out ../results/scenarios-1-2.json
+python scripts/evaluate_scenarios.py --scenarios 4 --out ../results/scenarios-4.json
+python scripts/evaluate_scenarios.py --scenarios 3 --out ../results/scenarios-3.json
 
 # 7. Metrik generasi (butuh Qdrant DAN endpoint LLM via port-forward)
-python scripts/evaluate_generation.py --scenarios 4 --out results/generation-4.json
-python scripts/evaluate_generation.py --scenarios 3 --out results/generation-3.json
+python scripts/evaluate_generation.py --scenarios 4 --out ../results/generation-4.json
+python scripts/evaluate_generation.py --scenarios 3 --out ../results/generation-3.json
 
 # 8. Tes
-.venv/bin/python -m pytest -q
+../.venv/bin/python -m pytest -q
 ```
 
-Rincian API dan model data ada di [`docs/API.md`](docs/API.md); spesifikasi HTTP-nya di
-[`docs/openapi.yaml`](docs/openapi.yaml) (OpenAPI 3.1).
+Rincian API dan model data ada di [`code/docs/API.md`](code/docs/API.md); spesifikasi
+HTTP-nya di [`code/docs/openapi.yaml`](code/docs/openapi.yaml) (OpenAPI 3.1).
+
+### Publikasi sebagai capsule Code Ocean
+
+Langkah lengkapnya — import dari GitHub, environment, bobot model, metadata, dan
+co-author — ada di [`docs/CODEOCEAN.md`](docs/CODEOCEAN.md). Ringkasnya: `code/run` adalah
+driver script, `code/postInstall` meng-*bake* bobot BGE-M3 + reranker ke `/opt/models`
+(Reproducible Run tidak punya akses jaringan), dan Qdrant berjalan embedded lewat
+`QDRANT_LOCAL_PATH`.
 
 ---
 
 ## 9. Struktur repo
 
 ```
-src/            config.py · models.py
-  ingestion/    parser (PDF/Markdown) · chunker · pipeline
-  embeddings/   bge_m3 (dense + sparse)
-  db/           qdrant (named vectors, RRF)
-  retrieval/    rrf · llama_retrievers · metrics (Recall@k, MRR)
-  reranking/    cross-encoder lokal & Cohere
-  generation/   pipeline · generator · prompts (sitasi + validasi)
-  api/          app · schemas · deps (FastAPI)
-  evaluation/   grounding (groundedness, citation precision) · ttft · ragas_eval
-scripts/        fetch_corpus · setup_db · ingest · ask · serve · evaluate_recall ·
-                evaluate_scenarios · evaluate_generation · benchmark_ttft · evaluate_ragas
-data/
-  sample_docs/  korpus (3 dokumen)
-  eval/         sample_corpus.py · build_eval_set.py (ground truth berbasis anchor)
-  raw/          sumber mentah hasil unduhan
-deploy/k8s/     namespace · qdrant · nine-router · api · kustomization
-results/        artefak hasil evaluasi (md + json)
-docs/           API.md · openapi.yaml
-tests/          117 tes (21 berkas)
+code/                     → di-mount sebagai /code di capsule
+  run                     driver script Code Ocean
+  postInstall             unduh bobot model saat build image
+  src/                    config.py · models.py · paths.py
+    ingestion/            parser (PDF/Markdown) · chunker · pipeline
+    embeddings/           bge_m3 (dense + sparse)
+    db/                   qdrant (named vectors, RRF)
+    retrieval/            rrf · llama_retrievers · metrics (Recall@k, MRR)
+    reranking/            cross-encoder lokal & Cohere
+    generation/           pipeline · generator · prompts (sitasi + validasi)
+    api/                  app · schemas · deps (FastAPI)
+    evaluation/           grounding · ttft · ragas_eval · offline (guard bobot model)
+  scripts/                fetch_corpus · setup_db · ingest · ask · serve · evaluate_recall ·
+                          evaluate_scenarios · evaluate_generation · benchmark_ttft · evaluate_ragas
+  deploy/k8s/             namespace · qdrant · nine-router · api · kustomization
+  docs/                   API.md · openapi.yaml
+  tests/                  126 tes (22 berkas)
+data/                     → di-mount sebagai /data di capsule
+  sample_docs/            korpus (3 dokumen)
+  eval/                   sample_corpus.py · build_eval_set.py (ground truth berbasis anchor)
+  raw/                    sumber mentah hasil unduhan
+  LICENSE.md              lisensi korpus (statuta public domain · Wikipedia CC BY-SA 4.0)
+results/                  → di-mount sebagai /results di capsule
+docs/CODEOCEAN.md         checklist publikasi capsule
+lampiran/                 gambar & artefak untuk lampiran skripsi
 ```
 
 ---
@@ -399,7 +421,7 @@ Jujur soal batasnya:
   menyasar reranking, chunking, atau ground-truth-nya, bukan menambah korpus atau mengganti
   mode retrieval.
 * **Metrik generasi baru diukur untuk Scenario 3 & 4.** Scenario 1 & 2 belum:
-  `python scripts/evaluate_generation.py --scenarios 1,2` (±11 menit per skenario ber-rerank
+  `cd code && python scripts/evaluate_generation.py --scenarios 1,2` (±11 menit per skenario ber-rerank
   di mesin ini).
 * **Groundedness 65–73% (target > 95%)**, dan penyebabnya tag yang hilang — bukan sitasi
   palsu, karena citation precision 100%. Memperketat prompt agar setiap kalimat wajib

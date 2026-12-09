@@ -24,8 +24,12 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RAW_DIR = ROOT / "data" / "raw"
-SAMPLE_DIR = ROOT / "data" / "sample_docs"
+sys.path.insert(0, str(ROOT / "src"))
+
+from paths import RAW_DATA_DIR, SAMPLE_DOCS_DIR  # noqa: E402
+
+RAW_DIR = RAW_DATA_DIR
+SAMPLE_DIR = SAMPLE_DOCS_DIR
 
 LAW_URL = (
     "https://learning.hukumonline.com/wp-content/uploads/2023/07/"

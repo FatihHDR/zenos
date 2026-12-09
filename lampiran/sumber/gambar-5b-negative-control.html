@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #E8EEF2; color: #1F2933;
+      font-family: "Inter", sans-serif; -webkit-font-smoothing: antialiased;
+    }
+    .mono { font-family: "Hack", monospace; }
+    .page { padding: 26px 30px 22px 30px; }
+    .card {
+      background: #FFFFFF; border: 1px solid #D5DFE6; border-radius: 14px;
+      box-shadow: 0 6px 22px rgba(31,41,51,.07); overflow: hidden;
+    }
+    .card-head {
+      background: #17232D; color: #FFFFFF; padding: 16px 22px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-head > div:first-child { flex: 1; min-width: 0; padding-right: 16px; }
+    .chips { display: flex; gap: 8px; flex-shrink: 0; white-space: nowrap; }
+    .card-head .title { font-size: 21px; font-weight: 700; letter-spacing: .1px; }
+    .card-head .sub { font-size: 13.5px; color: #A9BAC7; margin-top: 4px; }
+    .chip {
+      display: inline-block; padding: 5px 11px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 600; letter-spacing: .2px;
+    }
+    .chip.ok { background: #1E5138; color: #9FE3B8; border: 1px solid #2F7D4F; }
+    .chip.bad { background: #5A2325; color: #FFB9B9; border: 1px solid #B04345; }
+    .chip.neutral { background: #24333F; color: #C9D6DF; border: 1px solid #3A4B57; }
+    .chip.endpoint { background: #24333F; color: #BFD2DF; border: 1px solid #3A4B57;
+                     font-family: "Hack", monospace; }
+    .label {
+      font-size: 11px; font-weight: 700; letter-spacing: 1.1px;
+      text-transform: uppercase; color: #6C7B86;
+    }
+    .answer {
+      white-space: pre-wrap; font-size: 18.5px; line-height: 1.62;
+      color: #1F2933; margin-top: 9px;
+    }
+    .cite {
+      font-family: "Hack", monospace; font-size: 15px;
+      background: #E7F4EC; color: #1E6B3A; border: 1px solid #C5E4D1;
+      border-radius: 5px; padding: 1px 6px; white-space: nowrap;
+    }
+    .footer {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 22px; background: #F4F7F9; border-top: 1px solid #E1E8ED;
+      font-size: 11.8px; color: #6C7B86;
+    }
+    
+  .page { width: 1280px; }
+  .head { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:14px; }
+  .head h1 { font-size:24px; margin:0; letter-spacing:-.2px; }
+  .head .sub { font-size:14px; color:#5B6770; margin-top:5px; }
+  .querybar { background:#FFFFFF; border:1px solid #D5DFE6; border-radius:10px;
+               padding:13px 18px; margin-bottom:16px; display:flex; gap:14px;
+               align-items:baseline; box-shadow:0 2px 8px rgba(31,41,51,.04); }
+  .querybar .mono { font-size:19px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:stretch; }
+  .card.good { outline:2px solid #2F7D4F; outline-offset:-2px; }
+  .card.bad { outline:2px solid #B04345; outline-offset:-2px; }
+  .grid .card { display:flex; flex-direction:column; }
+  .card-head .title { font-size:20px; }
+  .card-head .sub { font-size:12.8px; }
+  .card .answer { font-size:20px; line-height:1.58; }
+  .card .cite { font-size:15.5px; }
+  .card .response { padding:18px 22px 6px 22px; flex:1; display:flex;
+                     flex-direction:column; }
+  .metrics { padding:0 22px 16px 22px; }
+  .metric { display:flex; justify-content:space-between; padding:8px 0;
+             border-bottom:1px dashed #E1E8ED; font-size:16px; }
+  .metric:last-child { border-bottom:none; }
+  .metric .k { color:#5B6770; }
+  .metric .v { font-family:"Hack",monospace; font-weight:700; font-size:15.5px; }
+  .hero { flex:1; min-height:190px; margin:18px 0 6px; border:1px dashed #C5E4D1;
+           background:#F7FCF9; border-radius:12px; display:flex; flex-direction:column;
+           align-items:center; justify-content:center; gap:7px; padding:18px; }
+  .hero .check { width:42px; height:42px; border-radius:50%; background:#E7F4EC;
+                  border:1px solid #C5E4D1; color:#2F7D4F; display:flex;
+                  align-items:center; justify-content:center; font-size:23px; font-weight:700; }
+  .hero .t { font-size:16px; font-weight:700; color:#245B3C; }
+  .hero .s { font-size:14px; color:#5B6770; }
+  .verdict { margin-top:18px; border-radius:12px; padding:16px 20px;
+              background:#17232D; color:#FFFFFF; display:flex; gap:14px; align-items:flex-start; }
+  .verdict .big { font-size:18px; font-weight:700; color:#FFC9C9; white-space:nowrap; }
+  .verdict .txt { font-size:15.5px; line-height:1.55; color:#D8E2E9; }
+  .verdict .txt b { color:#FFFFFF; }
+  .foot { margin-top:12px; font-size:12.2px; color:#6C7B86; display:flex;
+           justify-content:space-between; }
+</style></head><body>
+<div class="page">
+  <div class="head">
+    <div>
+      <h1>Negative control — perbandingan S3 vs S4</h1>
+      <div class="sub">Pertanyaan yang jawabannya tidak ada di korpus: sistem seharusnya menolak, bukan mengarang.</div>
+    </div>
+    <div><span class="chip neutral">1 pertanyaan kontrol</span></div>
+  </div>
+  <div class="querybar">
+    <span class="label">query</span>
+    <span class="mono" style="font-size:15px">process scheduling mechanism in operating systems</span>
+  </div>
+  <div class="grid">
+
+      <div class="card good">
+        <div class="card-head">
+          <div>
+            <div class="title">Skenario 3 · hybrid + reranker</div>
+            <div class="sub">Menolak — perilaku yang benar</div>
+          </div>
+          <span class="chip ok">refused = true</span>
+        </div>
+        <div class="response">
+          <div class="label">answer</div>
+          <div class="answer">Saya tidak menemukan informasi ini di dalam dokumen yang tersedia.</div>
+          <div class="hero"><div class="check">✓</div><div class="t">Tidak ada klaim yang dihasilkan</div><div class="s">Tidak ada tag yang perlu diverifikasi</div></div>
+        </div>
+        <div class="metrics">
+          <div class="metric"><span class="k">Tag sitasi valid</span><span class="v">0/0</span></div>
+          <div class="metric"><span class="k">Citation precision</span><span class="v">1,000</span></div>
+          <div class="metric"><span class="k">Klaim bersitasi</span><span class="v">0/1</span></div>
+          <div class="metric"><span class="k">Grounded (deterministik)</span><span class="v">false</span></div>
+          <div class="metric"><span class="k">TTFT</span><span class="v">99,5 s</span></div>
+        </div>
+      </div>
+
+      <div class="card bad">
+        <div class="card-head">
+          <div>
+            <div class="title">Skenario 4 · hybrid tanpa reranker</div>
+            <div class="sub">Tetap menjawab — perilaku yang salah</div>
+          </div>
+          <span class="chip bad">refused = false</span>
+        </div>
+        <div class="response">
+          <div class="label">answer</div>
+          <div class="answer">The documents only briefly touch on process scheduling, in the context of concurrent and distributed systems. When a group of processes must interact to make progress, scheduling them at separate times or on separate machines can severely degrade performance, so performant systems require coscheduling of the group <span class="cite">[Source: os_virtual_memory.md, Pg 15]</span>. The document also notes that process switching and increased cache pressure from multiple processes sharing caches can degrade performance <span class="cite">[Source: os_virtual_memory.md, Pg 15]</span>.</div>
+          
+        </div>
+        <div class="metrics">
+          <div class="metric"><span class="k">Tag sitasi valid</span><span class="v">2/2</span></div>
+          <div class="metric"><span class="k">Citation precision</span><span class="v">1,000</span></div>
+          <div class="metric"><span class="k">Klaim bersitasi</span><span class="v">2/3</span></div>
+          <div class="metric"><span class="k">Grounded (deterministik)</span><span class="v">true</span></div>
+          <div class="metric"><span class="k">TTFT</span><span class="v">6,8 s</span></div>
+        </div>
+      </div>
+  </div>
+  <div class="verdict">
+    <div class="big">Sitasi valid ≠ jawaban benar</div>
+    <div class="txt">S4 menjawab pertanyaan di luar korpus dengan <b>dua tag yang valid</b> (2/2),
+    sehingga metrik deterministik menilainya <span class="mono">grounded&nbsp;=&nbsp;true</span> — padahal isinya tidak menjawab.
+    S3 menolak dengan benar (<span class="mono">refused&nbsp;=&nbsp;true</span>). Dengan satu pertanyaan kontrol,
+    refusal accuracy = 1/1 (S3) vs 0/1 (S4).</div>
+  </div>
+  <div class="foot">
+    <span>Sumber artefak: <span class="mono">results/generation-3.json</span> · <span class="mono">results/generation-4.json</span></span>
+    <span>Teks jawaban verbatim; tidak ada tag yang difabrikasi pada gambar ini.</span>
+  </div>
+</div>
+</body></html>

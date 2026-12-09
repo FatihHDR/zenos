@@ -152,7 +152,7 @@ model-cache PVC at `/models` (`HF_HOME`). It reaches the other services via
 ClusterIP DNS (`qdrant:6333`, `nine-router:20128/v1`) — no NodePort needed.
 
 ```bash
-docker build -t zenos-api:local .          # ~3.3GB (CPU-only torch)
+docker build -t zenos-api:local code/       # ~3.3GB (CPU-only torch)
 docker save zenos-api:local -o /tmp/zenos-api.tar
 docker exec -i k8s-local-control-plane ctr -n k8s.io images import --snapshotter=overlayfs - < /tmp/zenos-api.tar
 kubectl apply -k deploy/k8s

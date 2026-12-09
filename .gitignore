@@ -33,6 +33,10 @@ ENV/
 # Qdrant Storage
 qdrant_storage/
 storage/
+code/qdrant_storage/
+
+# Code Ocean: artefacts written by code/run during a capsule run
+results/capsule/
 
 # FastEmbed / HuggingFace cache
 .fastembed_cache/

@@ -9,6 +9,7 @@ reason — and silently stops testing the parser.
 from pathlib import Path
 
 from ingestion.parser import DocumentParser
+from paths import SAMPLE_DOCS_DIR
 
 
 def _write(tmp_path: Path, name: str, content: str) -> Path:
@@ -50,7 +51,7 @@ def test_parse_markdown_skips_empty_pages_but_keeps_numbering(tmp_path):
 
 def test_parse_pdf():
     parser = DocumentParser()
-    pdf_file = Path("data/sample_docs/os_paging_overview.pdf")
+    pdf_file = SAMPLE_DOCS_DIR / "os_paging_overview.pdf"
     assert pdf_file.exists()
 
     raw_doc = parser.parse_file(pdf_file)

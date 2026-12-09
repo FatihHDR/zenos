@@ -17,7 +17,7 @@ Anchor rules
   ``python data/eval/build_eval_set.py`` shows how many chunks each one matches.
 
 Corpus: ``data/sample_docs/`` (UU PDP No. 27/2022 + English Wikipedia memory
-articles + a small PDF). Rebuild it with ``python scripts/fetch_corpus.py``.
+articles + a small PDF). Rebuild it with ``python code/scripts/fetch_corpus.py``.
 """
 
 from typing import Dict, List

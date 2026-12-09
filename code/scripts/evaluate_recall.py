@@ -18,8 +18,9 @@ import sys
 import time
 from pathlib import Path
 
-# Add src to sys.path
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
+# Add src and the bundled eval set to sys.path
+CODE_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CODE_ROOT / "src"))
 
 from rich.console import Console
 from rich.panel import Panel
@@ -31,7 +32,7 @@ from embeddings.bge_m3 import BGEM3EmbeddingExtractor
 from retrieval.metrics import mean_recall_at_k, recall_at_k
 
 # Make the bundled eval set importable from data/eval/
-sys.path.insert(0, str(Path(__file__).parent.parent / "data" / "eval"))
+sys.path.insert(0, str(CODE_ROOT.parent / "data" / "eval"))
 
 from build_eval_set import build_sample_eval_set  # noqa: E402
 

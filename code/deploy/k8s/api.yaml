@@ -1,6 +1,6 @@
 # Zenos API (PRD Phase 4, point 3 — FastAPI).
 # Build the image, load it into the kind node, then this scales to 1:
-#   docker build -t zenos-api:local .
+#   docker build -t zenos-api:local code/
 #   docker save zenos-api:local -o api.tar
 #   docker exec -i k8s-local-control-plane ctr -n k8s.io images import --snapshotter=overlayfs - < api.tar
 # (kind cannot pull from Docker Hub — see deploy/k8s/README.md.)

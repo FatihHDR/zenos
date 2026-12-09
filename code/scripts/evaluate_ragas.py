@@ -14,8 +14,9 @@ import sys
 from pathlib import Path
 
 # Add src and the bundled eval set to sys.path
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-sys.path.insert(0, str(Path(__file__).parent.parent / "data" / "eval"))
+CODE_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(CODE_ROOT / "src"))
+sys.path.insert(0, str(CODE_ROOT.parent / "data" / "eval"))
 
 from rich.console import Console
 from rich.panel import Panel
