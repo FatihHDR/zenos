@@ -71,14 +71,82 @@ def missing_reports(checks: Iterable[ModelCheck]) -> List[ModelCheck]:
     return [check for check in checks if not check.ok]
 
 
+def _cache_dir(explicit: Optional[Path], env_var: str, default: str) -> Path:
+    """Resolve a cache directory the way the library itself does.
+
+    Explicit argument first, then the environment variable, then the library's
+    own default. Mirroring the default matters: locally the caches land in
+    ``tempfile.gettempdir()`` and a guard that only honoured the env var would
+    report a false failure on a machine where the cache is perfectly warm.
+    """
+    if explicit is not None:
+        return Path(explicit)
+    from_env = os.environ.get(env_var) or None
+    if from_env:
+        return Path(from_env)
+    import tempfile
+
+    return Path(tempfile.gettempdir()) / default
+
+
+def check_tiktoken(cache_dir: Optional[Path] = None) -> ModelCheck:
+    """Verify the cl100k_base BPE file is cached.
+
+    ``TokenChunker`` calls ``tiktoken.get_encoding("cl100k_base")``, which
+    downloads the BPE file from ``openaipublic.blob.core.windows.net`` on first
+    use unless it is already cached. tiktoken reads ``$TIKTOKEN_CACHE_DIR``,
+    then ``$DATA_GYM_CACHE_DIR``, then a temp directory — the temp fallback does
+    not survive an image rebuild, which is why the capsule pins it to /opt.
+    """
+    if cache_dir is None and not os.environ.get("TIKTOKEN_CACHE_DIR"):
+        # Honour tiktoken's other env var before falling back to the temp dir.
+        fallback = os.environ.get("DATA_GYM_CACHE_DIR") or None
+        if fallback:
+            cache_dir = Path(fallback)
+
+    directory = _cache_dir(cache_dir, "TIKTOKEN_CACHE_DIR", "data-gym-cache")
+    if not directory.is_dir():
+        return ModelCheck("tiktoken", False, f"no cache directory at {directory}")
+    entries = [p for p in directory.iterdir() if p.is_file() and p.stat().st_size > 0]
+    if not entries:
+        return ModelCheck("tiktoken", False, f"{directory} is empty")
+    return ModelCheck("tiktoken", True, f"{len(entries)} cache file(s) in {directory}")
+
+
+def check_fastembed(cache_dir: Optional[Path] = None) -> ModelCheck:
+    """Verify the FastEmbed ONNX models used by the test suite are cached.
+
+    ``BGEM3EmbeddingExtractor`` falls back to FastEmbed when FlagEmbedding fails
+    to load, and FastEmbed has no ``bge-m3`` — it substitutes
+    ``BAAI/bge-large-en-v1.5`` plus ``Qdrant/bm25``. Those are what the tests
+    exercise, so they must be present for the suite to run offline.
+    """
+    directory = _cache_dir(cache_dir, "FASTEMBED_CACHE_PATH", "fastembed_cache")
+    if not directory.is_dir():
+        return ModelCheck("fastembed", False, f"no cache directory at {directory}")
+    needed = {"bge-large-en-v1.5": False, "bm25": False}
+    for child in directory.iterdir():
+        if not child.is_dir():
+            continue
+        if "bge-large-en-v1.5" in child.name:
+            needed["bge-large-en-v1.5"] = True
+        if "bm25" in child.name:
+            needed["bm25"] = True
+    missing = [name for name, present in needed.items() if not present]
+    if missing:
+        return ModelCheck("fastembed", False, f"missing model dir(s): {', '.join(missing)}")
+    return ModelCheck("fastembed", True, f"dense + sparse cached in {directory}")
+
+
 def require_offline_ready(repos: Iterable[str], cache_root: Optional[Path] = None) -> None:
-    """Raise ``RuntimeError`` listing every repo that is not fully cached."""
+    """Raise ``RuntimeError`` listing every artefact that is not fully cached."""
     checks = check_models(repos, cache_root)
+    checks += [check_tiktoken(), check_fastembed()]
     missing = missing_reports(checks)
     if missing:
         listing = "\n".join(f"  - {c.repo}: {c.detail}" for c in missing)
         raise RuntimeError(
-            "Model weights are not fully cached, so the run would need network access:\n"
-            f"{listing}\n"
+            "Offline artefacts are not fully cached, so the run would need "
+            f"network access:\n{listing}\n"
             "Bake them into the image with the postInstall script."
         )

@@ -1,53 +1,144 @@
 #!/usr/bin/env bash
 # Code Ocean postInstall script — runs once at image build time.
 #
-# Its job is to make the run *offline-safe*: the BGE-M3 embedder and the
-# bge-reranker cross-encoder are ~4.5 GiB of weights that would otherwise be
-# downloaded the first time the pipeline touches them. Code Ocean forbids
-# network access during a Reproducible Run, so anything fetched at run time
-# fails verification.
+# Makes the capsule *offline-safe*. A Reproducible Run has no network access, so
+# every artefact the pipeline would otherwise fetch on first use has to be baked
+# into the image here. There are four of them, and missing any one fails the run:
 #
-# Constraints (from the Code Ocean docs):
+#   1. torch builds     — code/requirements.txt does not pin torch, so pip
+#                         resolves the default wheel, which drags in ~9 GB of
+#                         CUDA libraries that a CPU node cannot use
+#   2. tiktoken BPE     — cl100k_base is downloaded to a temp dir at first use
+#   3. Hugging Face     — BGE-M3 + bge-reranker-v2-m3 weights (~4.5 GiB)
+#   4. FastEmbed ONNX   — only the test suite needs these, but run.sh runs it
+#
+# Constraints (Code Ocean docs):
 #   * no sudo, no /code or /data access — only /opt and the image itself
-#   * the environment folder is capped at 100 MB, so the weights live in
-#     /opt/models and are referenced through HF_HOME at run time
+#   * the environment folder is capped at 100 MB, so caches live in /opt and are
+#     referenced at run time through env vars (see docs/CODEOCEAN.md)
 #
-# Paste this into Environment Editor -> Post-Install Script. It is kept in the
-# repository so the environment is reviewable rather than click-configured.
+# Paste this into Environment Editor -> Post-Install Script.
 set -euo pipefail
 
-export HF_HOME=/opt/models
+# The generated Dockerfile sets HF_HUB_OFFLINE=1 so that *runs* never reach the
+# network. That flag also applies to this build, where it would block the very
+# downloads below, so every fetching command unsets it inline.
+MODELS=/opt/models
+HUB_CACHE="${MODELS}/hub"
+TIKTOKEN_DIR=/opt/tiktoken
+FASTEMBED_DIR=/opt/fastembed
+
+export TIKTOKEN_CACHE_DIR="${TIKTOKEN_DIR}"
+export FASTEMBED_CACHE_PATH="${FASTEMBED_DIR}"
+export HUB_CACHE
+export HF_HOME="${MODELS}"
 export HF_HUB_DISABLE_XET=1
-# huggingface_hub puts repositories under $HF_HOME/hub; pass that path
-# explicitly so the build writes exactly where the runtime reads.
-HUB_CACHE="${HF_HOME}/hub"
-mkdir -p "${HUB_CACHE}"
+mkdir -p "${HUB_CACHE}" "${TIKTOKEN_DIR}" "${FASTEMBED_DIR}"
 
-python -m pip install --no-cache-dir --upgrade "huggingface_hub[cli]"
+echo "postInstall: python $(python -V 2>&1)"
 
-# Pinned revisions: a moving `main` would make two builds differ, and the
-# capsule is supposed to reproduce one specific environment.
-huggingface-cli download BAAI/bge-m3 \
-    --revision 5617a9f61b028005a4858fdac845db406aefb181 \
-    --cache-dir "${HUB_CACHE}"
+# --- 1. CPU-only torch ------------------------------------------------------
+# FlagEmbedding depends on torch, so the pip step above installed the PyPI
+# wheel, which for Linux declares nvidia-* CUDA packages a CPU node cannot use.
+# The CPU build only exists on the PyTorch index under a local version label
+# (`2.14.0+cpu`), which PyPI does not publish — so it has to be requested here,
+# explicitly, from that index.
+TORCH_CPU_VERSION=2.14.0+cpu
+if python -c "
+import sys
+import torch
+sys.exit(0 if '+cu' not in torch.__version__ else 1)
+" 2>/dev/null; then
+    echo "postInstall: torch CPU build present"
+else
+    echo "postInstall: installing torch ${TORCH_CPU_VERSION} from the CPU index"
+    python -m pip install --no-cache-dir --force-reinstall \
+        "torch==${TORCH_CPU_VERSION}" --index-url https://download.pytorch.org/whl/cpu
+fi
 
-huggingface-cli download BAAI/bge-reranker-v2-m3 \
-    --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e \
-    --cache-dir "${HUB_CACHE}"
-
-# Fail the build, not the run, if the weights did not land.
+# --- 2. tiktoken encoding ---------------------------------------------------
+# TokenChunker uses cl100k_base; without this cache the first chunk() call
+# fetches the BPE file from openaipublic.blob.core.windows.net.
 python - <<'PY'
+import tiktoken
+
+encoder = tiktoken.get_encoding("cl100k_base")
+tokens = encoder.encode("cache check")
+assert tokens, "tiktoken returned no tokens"
+print(f"postInstall: tiktoken cl100k_base ok ({len(tokens)} tokens)")
+PY
+
+# --- 3. Hugging Face weights ------------------------------------------------
+# Pinned revisions: a floating `main` would make two builds of the same capsule
+# differ. snapshot_download() is used instead of a CLI because the command was
+# renamed from `huggingface-cli` to `hf` in huggingface_hub 1.0.
+env -u HF_HUB_OFFLINE python - <<'PY'
+import os
+
+from huggingface_hub import snapshot_download
+
+HUB_CACHE = os.environ["HUB_CACHE"]
+
+PINS = {
+    "BAAI/bge-m3": "5617a9f61b028005a4858fdac845db406aefb181",
+    "BAAI/bge-reranker-v2-m3": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+}
+
+for repo, revision in PINS.items():
+    path = snapshot_download(repo_id=repo, revision=revision, cache_dir=HUB_CACHE)
+    print(f"postInstall: {repo}@{revision[:8]} -> {path}")
+PY
+
+# --- 4. FastEmbed ONNX fallback (test suite) --------------------------------
+# src/embeddings/bge_m3.py silently falls back to FastEmbed when FlagEmbedding
+# fails to load, and FastEmbed has no bge-m3 — it substitutes these two models.
+# The tests exercise that path on purpose, so the weights must exist locally.
+env -u HF_HUB_OFFLINE python - <<'PY'
+import os
+
+from fastembed import SparseTextEmbedding, TextEmbedding
+
+CACHE = os.environ["FASTEMBED_CACHE_PATH"]
+
+dense = TextEmbedding(model_name="BAAI/bge-large-en-v1.5", cache_dir=CACHE)
+list(dense.embed(["warm the onnx graph"]))
+
+sparse = SparseTextEmbedding(model_name="Qdrant/bm25", cache_dir=CACHE)
+list(sparse.embed(["warm the onnx graph"]))
+
+print(f"postInstall: fastembed dense+sparse ok -> {CACHE}")
+PY
+
+# --- 5. Verify, so the build fails instead of the run ----------------------
+# Mirrors src/evaluation/offline.py, which enforces the same invariants at run
+# time. Keep the two in step.
+python - <<'PY'
+import sys
 from pathlib import Path
 
-cache = Path("/opt/models/hub")
+failures = []
+
 for repo in ("BAAI/bge-m3", "BAAI/bge-reranker-v2-m3"):
-    d = cache / ("models--" + repo.replace("/", "--"))
-    snapshots = sorted((d / "snapshots").iterdir()) if d.is_dir() else []
-    if not snapshots:
-        raise SystemExit(f"postInstall: {repo} has no snapshot under {d}")
-    weights = [p for p in snapshots[0].rglob("*") if p.suffix in (".bin", ".safetensors")]
+    d = Path("/opt/models/hub") / ("models--" + repo.replace("/", "--"))
+    snapshots = sorted(p for p in (d / "snapshots").iterdir() if p.is_dir()) if (d / "snapshots").is_dir() else []
+    weights = [p for p in snapshots[0].rglob("*") if p.suffix in (".bin", ".safetensors")] if snapshots else []
     if not weights:
-        raise SystemExit(f"postInstall: {repo} snapshot has no weights under {snapshots[0]}")
-    total = sum(p.stat().st_size for p in weights) / 2**30
-    print(f"postInstall: {repo} ok ({total:.2f} GiB)")
+        failures.append(f"{repo}: no weights under {d}")
+    else:
+        total = sum(p.stat().st_size for p in weights) / 2**30
+        print(f"postInstall: {repo} ok ({total:.2f} GiB)")
+
+if not any(Path("/opt/tiktoken").iterdir()):
+    failures.append("tiktoken: cache is empty")
+else:
+    print("postInstall: tiktoken cache ok")
+
+if not any(Path("/opt/fastembed").iterdir()):
+    failures.append("fastembed: cache is empty")
+else:
+    print("postInstall: fastembed cache ok")
+
+if failures:
+    sys.exit("postInstall FAILED:\n  " + "\n  ".join(failures))
+print("postInstall: all offline artefacts present")
 PY

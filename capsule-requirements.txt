@@ -1,0 +1,38 @@
+# Versions the capsule is built against.
+#
+# These are the versions the test suite and every number in results/ were
+# produced with. Code Ocean's Environment Editor resolves "latest" when you tick
+# packages, which is how a build ends up with a different major of pymupdf,
+# anthropic, openai or fastapi than the code was written for. Paste this list
+# into the Package Manager (or the generated Dockerfile) to pin the build.
+#
+# torch is deliberately NOT here. The CPU-only build carries a local version
+# label (`2.14.0+cpu`) that only exists on the PyTorch index, so PyPI — and
+# therefore the Code Ocean package manager — rejects it as an invalid version.
+# code/postInstall installs it with `--index-url .../whl/cpu` instead, after the
+# PyPI torch that FlagEmbedding pulls in.
+#
+# Regenerate after a deliberate upgrade with:
+#   cd code && python -m pip freeze > ../capsule-requirements.txt
+
+qdrant-client==1.19.1
+fastembed==0.8.1
+FlagEmbedding==1.4.2
+llama-index-core==0.14.25
+llama-index-vector-stores-qdrant==0.10.3
+pydantic==2.13.5
+pydantic-settings==2.15.0
+python-dotenv==1.2.3
+pypdf==6.19.0
+pymupdf==1.28.2
+tiktoken==0.14.0
+rich==13.9.4
+pytest==9.1.1
+pytest-asyncio==1.4.0
+anthropic==1.13.0
+cohere==7.2.0
+openai==1.109.1
+ragas==0.4.3
+langchain-community==0.4.1
+fastapi==0.162.0
+uvicorn[standard]==0.54.0

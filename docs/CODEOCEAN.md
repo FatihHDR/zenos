@@ -34,7 +34,7 @@ once, and `data/eval/sample_corpus.py` locates `code/` the same way.
 - [x] `LICENSE` — MIT for `code/`. Code Ocean requires a license when publishing.
 - [x] `data/LICENSE.md` — the corpus is *not* MIT: the statute is public domain
       (UU 28/2014 Pasal 42), the Wikipedia digest is CC BY-SA 4.0.
-- [x] `code/run` and `code/postInstall` committed and executable.
+- [x] `code/run.sh` and `code/postInstall` committed and executable.
 - [ ] Push to GitHub. The import below copies the default branch as-is.
 
 Copy, don't clone: sidebar `+` → **Copy from Git** →
@@ -50,12 +50,69 @@ and not inside **Other Files**.
 
 Python 3.12 starter environment with CPU compute.
 
-1. Install `code/requirements.txt`. Keep the CPU-only torch install first —
-   the default wheels pull ~9 GB of CUDA libraries that are useless on a CPU
-   node.
+1. Install the versions in **`capsule-requirements.txt`** (repository root), not
+   `code/requirements.txt` and not the editor's defaults. The editor offers the
+   *latest* release of every package; several of those are a major version ahead
+   of what this code was written and tested against — `pymupdf` 1.x → 2.x,
+   `anthropic` 1.x → 2.x, `openai` 1.x → 3.x, `fastapi` 0.162 → 0.166. The
+   capsule should reproduce the tested environment, not a newer one.
 2. Paste `code/postInstall` into **Environment Editor → Post-Install Script**.
 
-The postInstall step is the one that makes the capsule work at all. BGE-M3 and
+### The generated Dockerfile has a trap
+
+The Environment Editor writes a Dockerfile from the packages you tick, and it
+puts the `ENV` lines **above** the `RUN pip install`:
+
+```dockerfile
+ENV HF_HOME=/opt/models
+ENV HF_HUB_OFFLINE=1        # <-- blocks postInstall's downloads
+ENV TRANSFORMERS_OFFLINE=1
+ENV QDRANT_LOCAL_PATH=/scratch/qdrant
+ENV RERANK_PROVIDER=local
+
+RUN pip install -U --no-cache-dir anthropic==... openai==... torch ...
+```
+
+Two consequences, both of which cost a failed build if missed:
+
+- **`HF_HUB_OFFLINE=1` applies to the build too**, so a `snapshot_download` in
+  postInstall fails with `LocalEntryNotFoundError`. `code/postInstall` unsets it
+  per command (`env -u HF_HUB_OFFLINE python ...`) rather than relying on the
+  Dockerfile.
+- **`RUN pip install` resolves torch from PyPI**, and that wheel declares
+  `nvidia-*` CUDA dependencies on Linux. `code/postInstall` checks
+  `torch.__version__` for a `+cu` suffix and force-reinstalls
+  `torch==2.14.0+cpu` from `download.pytorch.org/whl/cpu` when it finds one.
+
+**Do not put `torch==2.14.0+cpu` in the package list.** The `+cpu` suffix is a
+local version label that PyTorch publishes only on its own index; PyPI has no
+such release, so the package manager rejects it with *Invalid Package Version*.
+That is why `capsule-requirements.txt` omits torch — it is the one dependency
+installed from a non-PyPI index, and `postInstall` is where that happens.
+
+Do not add packages through the UI without re-checking the generated Dockerfile;
+the editor re-emits the whole `RUN` line and will silently drop a manual edit to
+it. If you pin versions by hand in the Dockerfile, re-verify that the edit
+survived.
+
+### Offline artefacts the build must bake in
+
+A Reproducible Run has no network, so four things have to exist in the image.
+Missing any one fails the run — the preflight in `run.sh` names which:
+
+| Artefact | Why it is needed | Where it lives |
+| --- | --- | --- |
+| `BAAI/bge-m3` | dense + sparse embeddings | `/opt/models/hub` |
+| `BAAI/bge-reranker-v2-m3` | cross-encoder reranking | `/opt/models/hub` |
+| `cl100k_base` BPE | `TokenChunker` calls `tiktoken.get_encoding` | `/opt/tiktoken` |
+| `bge-large-en-v1.5` + `Qdrant/bm25` | FastEmbed fallback used by the tests | `/opt/fastembed` |
+
+The last two are easy to miss because both default to a **temp directory**, which
+does not survive an image rebuild. The postInstall script pins them through
+`TIKTOKEN_CACHE_DIR` and `FASTEMBED_CACHE_PATH`, and `run.sh` exports the same
+values so the runtime looks where the build wrote.
+
+The postInstall step is what makes the capsule work at all. BGE-M3 and
 `bge-reranker-v2-m3` are ~4.5 GiB of weights; loading them lazily would download
 from Hugging Face on first use, which a Reproducible Run cannot do. Two
 constraints shape the script:
@@ -76,6 +133,23 @@ QDRANT_LOCAL_PATH=/scratch/qdrant
 RERANK_PROVIDER=local
 ```
 
+### If the run reports `weights ... MISSING`
+
+The run refuses to start when `/opt/models/hub` has no weights, because
+continuing would mean downloading them mid-run. That means the Post-Install step
+did not run or did not finish. Check, in order:
+
+1. **The environment was rebuilt after the script was pasted.** The image is
+   cached; adding a Post-Install script does not by itself invalidate it. Touch
+   the Dockerfile (or re-save the packages) to force a rebuild.
+2. **The build log ends with** `postInstall: BAAI/bge-m3 ok (... GiB)` for both
+   models. If the log shows `huggingface-cli: command not found`, the script is
+   an old copy — `huggingface-cli` was renamed to `hf` in huggingface_hub 1.0,
+   and the current script uses `snapshot_download()` instead, which is stable.
+3. **`HF_HOME` is set to `/opt/models`** in the environment variables. If the
+   build downloaded to the default `~/.cache/huggingface` while the run looks in
+   `/opt/models`, the guard fails even though the weights exist somewhere.
+
 ## 3. Qdrant needs no server
 
 The published pipeline talks to a Qdrant server (`localhost:6333`, or a
@@ -91,7 +165,7 @@ indexes are a no-op locally and irrelevant to correctness at 223 points.
 
 ## 4. The run script
 
-`code/run` is the driver. It runs from `/code`, headless, and does three things:
+`code/run.sh` is the driver. It runs from `/code`, headless, and does three things:
 
 1. **Guard the weights.** `src/evaluation/offline.py` inspects the cache and
    aborts if a snapshot exists but the weights are absent — the dangerous case,
@@ -110,6 +184,31 @@ silently imply more than it measures.
 Expect a slow run: the cross-encoder reranker costs ~40 s/query on CPU, so
 scenarios 1–3 dominate. `CAPSULE_SCENARIOS` and `CAPSULE_SKIP_TESTS` exist for
 triage; leave them at their defaults for the submitted run.
+
+### Setting it as the run file
+
+Hover `code/run.sh` → **Set as File to Run**. That action generates a wrapper
+`run` script at the capsule root whose content is a command invoking the file
+you picked — the wrapper is what actually executes, not your script.
+
+The wrapper resolves the command from the file extension. An extension-less
+`run` therefore produces this, and the run then does nothing but print it:
+
+```
+Sorry, we couldn't automatically determine the right command for this file type.
+Please replace this line with a command to run 'run'.
+```
+
+That is why the script is named `run.sh` and not `run`. If the placeholder still
+appears, replace that whole line in the generated `run` with:
+
+```bash
+bash /code/run.sh
+```
+
+Keep the wrapper to that one line. The actual orchestration stays in
+`code/run.sh`, which `cd`s to its own directory first, so it works whether the
+wrapper is invoked from `/code` or elsewhere.
 
 ## 5. Metadata, co-author, affiliation
 

@@ -373,7 +373,7 @@ HTTP-nya di [`code/docs/openapi.yaml`](code/docs/openapi.yaml) (OpenAPI 3.1).
 ### Publikasi sebagai capsule Code Ocean
 
 Langkah lengkapnya — import dari GitHub, environment, bobot model, metadata, dan
-co-author — ada di [`docs/CODEOCEAN.md`](docs/CODEOCEAN.md). Ringkasnya: `code/run` adalah
+co-author — ada di [`docs/CODEOCEAN.md`](docs/CODEOCEAN.md). Ringkasnya: `code/run.sh` adalah
 driver script, `code/postInstall` meng-*bake* bobot BGE-M3 + reranker ke `/opt/models`
 (Reproducible Run tidak punya akses jaringan), dan Qdrant berjalan embedded lewat
 `QDRANT_LOCAL_PATH`.

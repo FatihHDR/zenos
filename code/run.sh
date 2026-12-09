@@ -27,6 +27,16 @@ export RERANK_PROVIDER="${RERANK_PROVIDER:-local}"
 export RETRIEVAL_CANDIDATES=25
 export RERANK_TOP_N=5
 export TOKENIZERS_PARALLELISM=false
+# Both caches default to a temp directory, which does not survive the image
+# build. In a capsule the postInstall script fills /opt, so point at those copies
+# when they exist. Locally they are absent, and leaving the variables unset lets
+# each library use its own default rather than failing the preflight.
+if [[ -z "${TIKTOKEN_CACHE_DIR:-}" && -d /opt/tiktoken ]]; then
+    export TIKTOKEN_CACHE_DIR=/opt/tiktoken
+fi
+if [[ -z "${FASTEMBED_CACHE_PATH:-}" && -d /opt/fastembed ]]; then
+    export FASTEMBED_CACHE_PATH=/opt/fastembed
+fi
 
 RESULTS_OUT="${RESULTS_OUT:-../results/capsule}"
 SCENARIOS="${CAPSULE_SCENARIOS:-1,2,3,4}"
@@ -34,26 +44,44 @@ PYTHON="${PYTHON:-python}"
 
 echo "== Zenos capsule run =="
 echo "code root : ${CODE_ROOT}"
-echo "data      : $(cd .. && pwd)/data"
+echo "parent    : $(cd .. && pwd)"
 echo "results   : ${RESULTS_OUT}"
 echo "HF_HOME   : ${HF_HOME}"
 echo "scenarios : ${SCENARIOS}"
 echo
 
 PYTHONPATH="${CODE_ROOT}/src" "${PYTHON}" - <<'PY'
+import os
 import sys
+from pathlib import Path
 
 from paths import SAMPLE_DOCS_DIR
-from evaluation.offline import check_models, missing_reports
+from evaluation.offline import check_fastembed, check_models, check_tiktoken, missing_reports
 
-for check in check_models(["BAAI/bge-m3", "BAAI/bge-reranker-v2-m3"]):
-    print(f"weights : {check.repo} -> {'ok' if check.ok else 'MISSING'} ({check.detail})")
+REPOS = ["BAAI/bge-m3", "BAAI/bge-reranker-v2-m3"]
+cache_root = Path(os.environ.get("HF_HOME", "/opt/models"))
+print(f"cache root: {cache_root} (exists={cache_root.is_dir()})")
 
-missing = missing_reports(check_models(["BAAI/bge-m3", "BAAI/bge-reranker-v2-m3"]))
+checks = check_models(REPOS) + [check_tiktoken(), check_fastembed()]
+for check in checks:
+    print(f"offline : {check.repo} -> {'ok' if check.ok else 'MISSING'} ({check.detail})")
+
+missing = missing_reports(checks)
 if missing:
+    hub = cache_root / "hub"
+    present = sorted(p.name for p in hub.iterdir()) if hub.is_dir() else []
     sys.exit(
-        "Offline weights are incomplete; the run would hit the network, which a "
-        "reproducible run cannot do. Bake them in with the postInstall script."
+        "\nOffline artefacts are incomplete, so the run would need network access.\n"
+        f"Missing   : {', '.join(c.repo for c in missing)}\n"
+        f"Looked in : {hub}\n"
+        f"Repos there: {present or 'nothing'}\n"
+        f"tiktoken  : {os.environ.get('TIKTOKEN_CACHE_DIR', '(unset)')}\n"
+        f"fastembed : {os.environ.get('FASTEMBED_CACHE_PATH', '(unset)')}\n"
+        "\nFix: Environment Editor -> Post-Install Script must contain code/postInstall,\n"
+        "then rebuild the environment. Verify the build log ends with\n"
+        "  postInstall: all offline artefacts present\n"
+        "The environment is cached until its Dockerfile or packages change, so adding\n"
+        "the script alone may not trigger a rebuild."
     )
 if not SAMPLE_DOCS_DIR.is_dir():
     sys.exit(f"Corpus directory not found: {SAMPLE_DOCS_DIR}")
