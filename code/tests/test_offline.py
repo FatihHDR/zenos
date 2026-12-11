@@ -94,7 +94,9 @@ def test_require_offline_ready_passes_when_all_cached(tmp_path, monkeypatch):
     (tiktoken_dir / "9b5ad71b2ce5302211f9c61530b329a4922fc6a4").write_bytes(b"bpe")
 
     fastembed_dir = tmp_path / "fastembed"
-    (fastembed_dir / "models--qdrant--bge-large-en-v1.5-onnx").mkdir(parents=True)
+    dense_dir = fastembed_dir / "models--qdrant--bge-large-en-v1.5-onnx"
+    dense_dir.mkdir(parents=True)
+    (dense_dir / "model.onnx").write_bytes(b"onnx")
     (fastembed_dir / "models--Qdrant--bm25").mkdir()
 
     monkeypatch.setenv("TIKTOKEN_CACHE_DIR", str(tiktoken_dir))
@@ -197,9 +199,36 @@ def test_check_fastembed_requires_both_models(tmp_path):
 
 
 def test_check_fastembed_accepts_both_models(tmp_path):
-    (tmp_path / "models--qdrant--bge-large-en-v1.5-onnx").mkdir()
+    dense_dir = tmp_path / "models--qdrant--bge-large-en-v1.5-onnx"
+    dense_dir.mkdir()
+    (dense_dir / "model.onnx").write_bytes(b"onnx")
     (tmp_path / "models--Qdrant--bm25").mkdir()
     assert check_fastembed(tmp_path).ok is True
+
+
+def test_check_fastembed_accepts_baai_alias_from_post_install(tmp_path):
+    """postInstall mirrors the Qdrant ONNX repo under the requested BAAI name."""
+    dense_dir = tmp_path / "models--BAAI--bge-large-en-v1.5"
+    dense_dir.mkdir()
+    (dense_dir / "model.onnx").write_bytes(b"onnx")
+    (tmp_path / "models--Qdrant--bm25").mkdir()
+    assert check_fastembed(tmp_path).ok is True
+
+
+def test_check_fastembed_requires_onnx_payload_not_just_a_directory(tmp_path):
+    """An empty model directory still makes the loader reach for the network."""
+    (tmp_path / "models--qdrant--bge-large-en-v1.5-onnx").mkdir()
+    (tmp_path / "models--Qdrant--bm25").mkdir()
+    result = check_fastembed(tmp_path)
+    assert result.ok is False
+    assert "onnx" in result.detail
+
+
+def test_post_install_mirrors_fastembed_under_baai_name():
+    """The environment checker keys off the model name, FastEmbed off the repo."""
+    text = POST_INSTALL.read_text(encoding="utf-8")
+    assert "models--Qdrant--bge-large-en-v1.5-onnx" in text
+    assert "models--BAAI--bge-large-en-v1.5" in text
 
 
 def test_post_install_disables_offline_mode_for_downloads():

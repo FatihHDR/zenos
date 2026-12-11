@@ -124,18 +124,19 @@ def check_fastembed(cache_dir: Optional[Path] = None) -> ModelCheck:
     directory = _cache_dir(cache_dir, "FASTEMBED_CACHE_PATH", "fastembed_cache")
     if not directory.is_dir():
         return ModelCheck("fastembed", False, f"no cache directory at {directory}")
-    needed = {"bge-large-en-v1.5": False, "bm25": False}
-    for child in directory.iterdir():
-        if not child.is_dir():
-            continue
-        if "bge-large-en-v1.5" in child.name:
-            needed["bge-large-en-v1.5"] = True
-        if "bm25" in child.name:
-            needed["bm25"] = True
-    missing = [name for name, present in needed.items() if not present]
-    if missing:
-        return ModelCheck("fastembed", False, f"missing model dir(s): {', '.join(missing)}")
-    return ModelCheck("fastembed", True, f"dense + sparse cached in {directory}")
+
+    # FastEmbed resolves BAAI/bge-large-en-v1.5 to Qdrant/bge-large-en-v1.5-onnx,
+    # so accept either cache name (postInstall also mirrors it under the BAAI
+    # name). Check for the actual .onnx payload: an empty directory would still
+    # make the loader reach for the network.
+    dense_dirs = [p for p in directory.iterdir() if p.is_dir() and "bge-large-en-v1.5" in p.name]
+    onnx_files = [p for d in dense_dirs for p in d.rglob("*.onnx") if p.is_file()]
+    if not onnx_files:
+        return ModelCheck("fastembed", False, f"no bge-large-en-v1.5 onnx model under {directory}")
+
+    if not any(p.is_dir() and "bm25" in p.name for p in directory.iterdir()):
+        return ModelCheck("fastembed", False, "missing model dir(s): bm25")
+    return ModelCheck("fastembed", True, f"{len(onnx_files)} ONNX + bm25 cached in {directory}")
 
 
 def require_offline_ready(repos: Iterable[str], cache_root: Optional[Path] = None) -> None:

@@ -95,16 +95,36 @@ PY
 # The tests exercise that path on purpose, so the weights must exist locally.
 env -u HF_HUB_OFFLINE python - <<'PY'
 import os
+import shutil
+from pathlib import Path
 
 from fastembed import SparseTextEmbedding, TextEmbedding
 
-CACHE = os.environ["FASTEMBED_CACHE_PATH"]
+CACHE = Path(os.environ["FASTEMBED_CACHE_PATH"])
 
-dense = TextEmbedding(model_name="BAAI/bge-large-en-v1.5", cache_dir=CACHE)
+dense = TextEmbedding(model_name="BAAI/bge-large-en-v1.5", cache_dir=str(CACHE))
 list(dense.embed(["warm the onnx graph"]))
 
-sparse = SparseTextEmbedding(model_name="Qdrant/bm25", cache_dir=CACHE)
+sparse = SparseTextEmbedding(model_name="Qdrant/bm25", cache_dir=str(CACHE))
 list(sparse.embed(["warm the onnx graph"]))
+
+# FastEmbed resolves BAAI/bge-large-en-v1.5 to its ONNX source repo, so the
+# snapshot lands under models--Qdrant--bge-large-en-v1.5-onnx. The offline
+# guard (and the environment checker) name the artefact after the model the
+# code requests, so mirror the same snapshot under that name. Hard links keep
+# the ~1.2 GiB of weights from being stored twice; copy is the fallback.
+native = CACHE / "models--Qdrant--bge-large-en-v1.5-onnx"
+alias = CACHE / "models--BAAI--bge-large-en-v1.5"
+if native.is_dir() and not alias.exists():
+    for path in native.rglob("*"):
+        if path.is_dir():
+            continue
+        target = alias / path.relative_to(native)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(path, target)
+        except OSError:
+            shutil.copy2(path, target)
 
 print(f"postInstall: fastembed dense+sparse ok -> {CACHE}")
 PY
@@ -133,10 +153,16 @@ if not any(Path("/opt/tiktoken").iterdir()):
 else:
     print("postInstall: tiktoken cache ok")
 
-if not any(Path("/opt/fastembed").iterdir()):
-    failures.append("fastembed: cache is empty")
+fastembed_dir = Path("/opt/fastembed")
+dense_dirs = [p for p in fastembed_dir.iterdir() if p.is_dir() and "bge-large-en-v1.5" in p.name]
+onnx_files = [p for d in dense_dirs for p in d.rglob("*.onnx") if p.is_file()]
+bm25_dirs = [p for p in fastembed_dir.iterdir() if p.is_dir() and "bm25" in p.name]
+if not onnx_files:
+    failures.append(f"fastembed: no bge-large-en-v1.5 onnx model under {fastembed_dir}")
+elif not bm25_dirs:
+    failures.append(f"fastembed: no bm25 model under {fastembed_dir}")
 else:
-    print("postInstall: fastembed cache ok")
+    print(f"postInstall: fastembed cache ok ({len(onnx_files)} ONNX file(s))")
 
 if failures:
     sys.exit("postInstall FAILED:\n  " + "\n  ".join(failures))
