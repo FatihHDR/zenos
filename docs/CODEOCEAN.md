@@ -105,15 +105,18 @@ survived.
 
 ### Offline artefacts the build must bake in
 
-A Reproducible Run has no network, so four things have to exist in the image.
-Missing any one fails the run — the preflight in `run.sh` names which:
+A Reproducible Run has no network, so the image has to carry the model weights.
+Missing a required artefact fails the run — the preflight in `run.sh` names which:
 
 | Artefact | Why it is needed | Where it lives |
 | --- | --- | --- |
-| `BAAI/bge-m3` | dense + sparse embeddings | `/opt/models/hub` |
-| `BAAI/bge-reranker-v2-m3` | cross-encoder reranking | `/opt/models/hub` |
-| `cl100k_base` BPE | `TokenChunker` calls `tiktoken.get_encoding` | `/opt/tiktoken` |
-| `bge-large-en-v1.5` + `Qdrant/bm25` | FastEmbed fallback used by the tests | `/opt/fastembed` |
+| `BAAI/bge-m3` | dense + sparse embeddings (required) | `/opt/models/hub` |
+| `BAAI/bge-reranker-v2-m3` | cross-encoder reranking (required) | `/opt/models/hub` |
+| `cl100k_base` BPE | `TokenChunker` calls `tiktoken.get_encoding` (required) | `/opt/tiktoken` |
+| `bge-large-en-v1.5` + `Qdrant/bm25` | FastEmbed fallback used by two tests (optional) | `/opt/fastembed` |
+
+If only the FastEmbed models are missing, the run continues and skips those two
+tests; the retrieval scenarios use BGE-M3 directly and do not need FastEmbed.
 
 The last two are easy to miss because both default to a **temp directory**, which
 does not survive an image rebuild. The postInstall script pins them through
@@ -197,6 +200,8 @@ indexes are a no-op locally and irrelevant to correctness at 223 points.
 1. **Guard the weights.** `src/evaluation/offline.py` inspects the cache and
    aborts if a snapshot exists but the weights are absent — the dangerous case,
    because the loader finds the snapshot and then silently downloads the shard.
+   The FastEmbed cache is checked too, but it is optional: when absent, the run
+   warns and skips the two FastEmbed-only tests instead of aborting.
 2. **Ingest and evaluate.** Rebuild the collection, ingest the corpus, then run
    scenarios 1–4, writing raw JSON to `/results/capsule/`.
 3. **Run the test suite.**

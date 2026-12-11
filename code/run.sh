@@ -50,6 +50,7 @@ echo "HF_HOME   : ${HF_HOME}"
 echo "scenarios : ${SCENARIOS}"
 echo
 
+set +e
 PYTHONPATH="${CODE_ROOT}/src" "${PYTHON}" - <<'PY'
 import os
 import sys
@@ -62,11 +63,12 @@ REPOS = ["BAAI/bge-m3", "BAAI/bge-reranker-v2-m3"]
 cache_root = Path(os.environ.get("HF_HOME", "/opt/models"))
 print(f"cache root: {cache_root} (exists={cache_root.is_dir()})")
 
-checks = check_models(REPOS) + [check_tiktoken(), check_fastembed()]
-for check in checks:
+required = check_models(REPOS) + [check_tiktoken()]
+optional = [check_fastembed()]
+for check in required + optional:
     print(f"offline : {check.repo} -> {'ok' if check.ok else 'MISSING'} ({check.detail})")
 
-missing = missing_reports(checks)
+missing = missing_reports(required)
 if missing:
     hub = cache_root / "hub"
     present = sorted(p.name for p in hub.iterdir()) if hub.is_dir() else []
@@ -83,10 +85,33 @@ if missing:
         "The environment is cached until its Dockerfile or packages change, so adding\n"
         "the script alone may not trigger a rebuild."
     )
+
+# FastEmbed is only a fallback for FlagEmbedding and is exercised by two tests.
+# Missing it must not block the retrieval scenarios, which use BGE-M3 directly.
+fastembed_missing = missing_reports(optional)
+if fastembed_missing:
+    print()
+    print("WARNING: FastEmbed fallback models are missing. The retrieval scenarios")
+    print("         do not need them, so only the two FastEmbed-only tests are skipped.")
+    print("         To bake them in: Environment Editor -> Post-Install Script =")
+    print("         code/postInstall, then force a rebuild of the cached environment.")
+
 if not SAMPLE_DOCS_DIR.is_dir():
     sys.exit(f"Corpus directory not found: {SAMPLE_DOCS_DIR}")
 print(f"corpus  : ok ({SAMPLE_DOCS_DIR})")
+sys.exit(3 if fastembed_missing else 0)
 PY
+preflight_status=$?
+set -e
+
+if [[ "${preflight_status}" -ne 0 && "${preflight_status}" -ne 3 ]]; then
+    exit "${preflight_status}"
+fi
+if [[ "${preflight_status}" -eq 3 ]]; then
+    FASTEMBED_READY=0
+else
+    FASTEMBED_READY=1
+fi
 
 rm -rf "${QDRANT_LOCAL_PATH}"
 mkdir -p "${QDRANT_LOCAL_PATH}" "${RESULTS_OUT}"
@@ -111,7 +136,14 @@ if [[ "${CAPSULE_SKIP_TESTS:-0}" == "1" ]]; then
 else
     echo
     echo "== 3/3 test suite =="
-    "${PYTHON}" -m pytest -q
+    if [[ "${FASTEMBED_READY}" == "0" ]]; then
+        echo "fastembed cache missing: skipping the two FastEmbed-only tests"
+        "${PYTHON}" -m pytest -q \
+            --ignore=tests/test_embeddings.py \
+            --deselect=tests/test_pipeline.py::test_end_to_end_ingestion_pipeline
+    else
+        "${PYTHON}" -m pytest -q
+    fi
 fi
 
 echo

@@ -375,3 +375,17 @@ def test_run_script_exports_the_cache_dirs_the_build_fills():
     text = RUN_SCRIPT.read_text(encoding="utf-8")
     assert "export TIKTOKEN_CACHE_DIR=/opt/tiktoken" in text
     assert "export FASTEMBED_CACHE_PATH=/opt/fastembed" in text
+
+
+def test_run_script_treats_fastembed_as_optional():
+    """Scenarios use BGE-M3; only two fallback tests need FastEmbed.
+
+    A stale environment image without /opt/fastembed must not block the run.
+    """
+    text = RUN_SCRIPT.read_text(encoding="utf-8")
+    assert "required = check_models(REPOS) + [check_tiktoken()]" in text
+    assert "optional = [check_fastembed()]" in text
+    assert "sys.exit(3 if fastembed_missing else 0)" in text
+    assert "--ignore=tests/test_embeddings.py" in text
+    assert "--deselect=tests/test_pipeline.py::test_end_to_end_ingestion_pipeline" in text
+    assert 'if [[ "${preflight_status}" -ne 0 && "${preflight_status}" -ne 3 ]]' in text
