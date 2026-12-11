@@ -28,13 +28,28 @@ POST_INSTALL = CODE_ROOT / "postInstall"
 RUN_SCRIPT = CODE_ROOT / "run.sh"
 
 
-def _make_repo(cache_root, repo=REPO, *, revision="abc123", weights=("pytorch_model.bin",)):
-    """Create a fake HF cache entry: <cache>/hub/models--org--name/snapshots/<rev>/."""
-    snapshot = cache_root / "hub" / ("models--" + repo.replace("/", "--")) / "snapshots" / revision
+def _make_repo(cache_root, repo=REPO, *, revision="abc123", weights=("pytorch_model.bin",), ref=True):
+    """Create a fake HF cache entry: <cache>/hub/models--org--name/{refs,snapshots}."""
+    directory = cache_root / "hub" / ("models--" + repo.replace("/", "--"))
+    snapshot = directory / "snapshots" / revision
     snapshot.mkdir(parents=True, exist_ok=True)
     for name in weights:
         (snapshot / name).write_bytes(b"x" * 1024)
+    if ref:
+        (directory / "refs").mkdir(parents=True, exist_ok=True)
+        (directory / "refs" / "main").write_text(revision)
     return snapshot
+
+
+def _make_fastembed(cache_dir, *, dense=True, flat_sparse=True):
+    """Mirror the layout FastEmbed needs offline: a dense snapshot plus a flat bm25."""
+    if dense:
+        snap = cache_dir / "models--BAAI--bge-large-en-v1.5" / "snapshots" / "rev1"
+        snap.mkdir(parents=True, exist_ok=True)
+        (snap / "model.onnx").write_bytes(b"onnx")
+    if flat_sparse:
+        (cache_dir / "bm25").mkdir(parents=True, exist_ok=True)
+        (cache_dir / "bm25" / "config.json").write_text("{}")
 
 
 def test_complete_cache_is_ok(tmp_path):
@@ -50,11 +65,27 @@ def test_missing_cache_directory_is_reported(tmp_path):
     assert "no cache directory" in result.detail
 
 
-def test_repo_without_snapshots_is_reported(tmp_path):
-    (tmp_path / "hub" / "models--BAAI--bge-m3").mkdir(parents=True)
+def test_snapshot_without_refs_main_cannot_be_resolved_by_name(tmp_path):
+    """A pinned snapshot_download writes snapshots/<sha> but no refs/main.
+
+    The weights are on disk, so a naive check passes, but from_pretrained() asks
+    for the model by name and resolves it through refs/main — offline that fails.
+    This was a real capsule failure.
+    """
+    _make_repo(tmp_path, ref=False)
     result = check_model(REPO, tmp_path)
     assert result.ok is False
-    assert "no snapshot" in result.detail
+    assert "no refs/main" in result.detail
+
+
+def test_refs_main_pointing_at_a_missing_snapshot_is_reported(tmp_path):
+    _make_repo(tmp_path, revision="abc123")
+    ref = tmp_path / "hub" / "models--BAAI--bge-m3" / "refs" / "main"
+    ref.write_text("deadbeef")
+
+    result = check_model(REPO, tmp_path)
+    assert result.ok is False
+    assert "missing snapshot" in result.detail
 
 
 def test_snapshot_without_weights_is_reported(tmp_path):
@@ -64,7 +95,7 @@ def test_snapshot_without_weights_is_reported(tmp_path):
 
     result = check_model(REPO, tmp_path)
     assert result.ok is False
-    assert "no ('.bin', '.safetensors') weights" in result.detail
+    assert "contains no" in result.detail
 
 
 @pytest.mark.parametrize("filename", ["model.safetensors", "pytorch_model.bin"])
@@ -94,8 +125,7 @@ def test_require_offline_ready_passes_when_all_cached(tmp_path, monkeypatch):
     (tiktoken_dir / "9b5ad71b2ce5302211f9c61530b329a4922fc6a4").write_bytes(b"bpe")
 
     fastembed_dir = tmp_path / "fastembed"
-    (fastembed_dir / "models--qdrant--bge-large-en-v1.5-onnx").mkdir(parents=True)
-    (fastembed_dir / "models--Qdrant--bm25").mkdir()
+    _make_fastembed(fastembed_dir)
 
     monkeypatch.setenv("TIKTOKEN_CACHE_DIR", str(tiktoken_dir))
     monkeypatch.setenv("FASTEMBED_CACHE_PATH", str(fastembed_dir))
@@ -139,6 +169,31 @@ def test_post_install_pins_both_models_by_commit():
     assert set(pins) == {"BAAI/bge-m3", "BAAI/bge-reranker-v2-m3"}
     for repo, sha in pins.items():
         assert len(sha) == 40, repo
+
+
+def test_post_install_writes_refs_main_for_pinned_snapshots():
+    """A pinned sha leaves no refs/main, and offline name lookup needs it.
+
+    Without this the build stores the weights and every run still fails with
+    "couldn't find them in the cached files".
+    """
+    text = POST_INSTALL.read_text(encoding="utf-8")
+    assert '"refs" / "main"' in text
+    assert "ref.write_text(revision)" in text
+
+
+def test_post_install_materialises_the_flat_bm25_directory():
+    """FastEmbed can only load bm25 offline from a flat <cache>/bm25."""
+    text = POST_INSTALL.read_text(encoding="utf-8")
+    assert 'CACHE / "bm25"' in text
+    assert "shutil.copy2" in text
+
+
+def test_post_install_verifies_by_loading_not_by_listing():
+    """A filesystem check passed while the run could not load the models."""
+    text = POST_INSTALL.read_text(encoding="utf-8")
+    assert "AutoTokenizer.from_pretrained(repo)" in text
+    assert "SparseTextEmbedding(model_name=\"Qdrant/bm25\")" in text
 
 
 def test_post_install_verifies_the_same_repos_the_run_checks():
@@ -189,31 +244,59 @@ def test_check_tiktoken_accepts_populated_dir(tmp_path):
     assert check_tiktoken(tmp_path).ok is True
 
 
-def test_check_fastembed_requires_both_models(tmp_path):
-    (tmp_path / "models--Qdrant--bm25").mkdir()
+def test_check_fastembed_requires_the_dense_model(tmp_path):
+    _make_fastembed(tmp_path, dense=False)
     result = check_fastembed(tmp_path)
     assert result.ok is False
     assert "bge-large-en-v1.5" in result.detail
 
 
-def test_check_fastembed_accepts_both_models(tmp_path):
-    (tmp_path / "models--qdrant--bge-large-en-v1.5-onnx").mkdir()
-    (tmp_path / "models--Qdrant--bm25").mkdir()
+def test_check_fastembed_requires_the_flat_bm25_directory(tmp_path):
+    """A models--Qdrant--bm25 snapshot is not enough.
+
+    FastEmbed 0.8 declares model_file='mock.file' for bm25, so its HF offline
+    path can never validate and it falls through to the GCS path, which reads a
+    flat <cache>/bm25 directory. Without it the run fails at ingest.
+    """
+    _make_fastembed(tmp_path, flat_sparse=False)
+    (tmp_path / "models--Qdrant--bm25" / "snapshots" / "rev1").mkdir(parents=True)
+    result = check_fastembed(tmp_path)
+    assert result.ok is False
+    assert "flat" in result.detail
+
+
+def test_check_fastembed_accepts_the_offline_layout(tmp_path):
+    _make_fastembed(tmp_path)
     assert check_fastembed(tmp_path).ok is True
 
 
 def test_post_install_disables_offline_mode_for_downloads():
-    """HF_HUB_OFFLINE=1 is set by the generated Dockerfile and blocks the build.
+    """The build must clear offline mode, or the weights can never be downloaded.
 
-    Each fetching step must unset it, or the weights can never be downloaded.
+    huggingface_hub derives offline mode as
+    ``HF_HUB_OFFLINE or TRANSFORMERS_OFFLINE``. Clearing only the first leaves
+    the build offline and the download fails with OfflineModeIsEnabled — the
+    exact failure seen in a real Code Ocean build.
     """
     text = POST_INSTALL.read_text(encoding="utf-8")
-    downloads = [
-        line for line in text.splitlines()
+
+    # Every fetching command must clear both variables.
+    fetching = [
+        line.strip() for line in text.splitlines()
         if "snapshot_download" in line or "from fastembed import" in line
     ]
-    assert downloads, "expected snapshot_download / fastembed steps"
-    assert text.count("env -u HF_HUB_OFFLINE") >= 2
+    assert fetching, "expected snapshot_download / fastembed steps"
+
+    guards = [
+        line.strip() for line in text.splitlines()
+        if line.strip().startswith("env -u")
+    ]
+    assert len(guards) >= 2, guards
+    for guard in guards:
+        assert "-u HF_HUB_OFFLINE" in guard, guard
+        assert "-u TRANSFORMERS_OFFLINE" in guard, (
+            f"TRANSFORMERS_OFFLINE alone keeps huggingface_hub offline: {guard}"
+        )
 
 
 def test_post_install_caches_tiktoken_and_fastembed():

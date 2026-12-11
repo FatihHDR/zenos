@@ -118,3 +118,23 @@ def test_answer_with_context_returns_reranked_chunks():
     assert reranked[0].chunk_id == "d0_p1_c0"
     assert reranked[0].original_score is not None
     assert answer.grounded is True
+
+
+def test_pipeline_does_not_require_an_llm_key_for_retrieval_only_use(monkeypatch):
+    """Retrieval-only callers must not need an API key.
+
+    The capsule runs scenarios 1-4 with no network and no key; the pipeline used
+    to build its generator in __init__, which raised before any retrieval ran.
+    """
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    pipeline = GroundedQAPipeline(
+        db_manager=QdrantManager(use_memory=True),
+        extractor=FakeExtractor(),
+        reranker=None,
+        retrieval_mode="dense",
+        rerank=False,
+    )
+
+    assert pipeline._generator is None

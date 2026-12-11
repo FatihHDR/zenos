@@ -76,9 +76,17 @@ RUN pip install -U --no-cache-dir anthropic==... openai==... torch ...
 Two consequences, both of which cost a failed build if missed:
 
 - **`HF_HUB_OFFLINE=1` applies to the build too**, so a `snapshot_download` in
-  postInstall fails with `LocalEntryNotFoundError`. `code/postInstall` unsets it
-  per command (`env -u HF_HUB_OFFLINE python ...`) rather than relying on the
-  Dockerfile.
+  postInstall fails with `OfflineModeIsEnabled`. `code/postInstall` clears it per
+  command rather than relying on the Dockerfile. It must clear **both**
+  variables:
+
+  ```bash
+  env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE python ...
+  ```
+
+  huggingface_hub computes offline mode as
+  `HF_HUB_OFFLINE or TRANSFORMERS_OFFLINE`, so unsetting only the first leaves
+  the build offline and the download still fails.
 - **`RUN pip install` resolves torch from PyPI**, and that wheel declares
   `nvidia-*` CUDA dependencies on Linux. `code/postInstall` checks
   `torch.__version__` for a `+cu` suffix and force-reinstalls
@@ -111,6 +119,25 @@ The last two are easy to miss because both default to a **temp directory**, whic
 does not survive an image rebuild. The postInstall script pins them through
 `TIKTOKEN_CACHE_DIR` and `FASTEMBED_CACHE_PATH`, and `run.sh` exports the same
 values so the runtime looks where the build wrote.
+
+Two layout details cost a full rebuild each when missed, and both produce the
+same misleading symptom — the weights are visibly on disk, yet the run reports
+they cannot be found. The build-time check in `postInstall` therefore **loads**
+each artefact instead of listing it:
+
+- **A pinned `snapshot_download` writes no `refs/main`.** Downloading by commit
+  hash creates `snapshots/<sha>` but no ref, because a hash is not a branch.
+  Everything at run time asks for the model *by name*
+  (`AutoTokenizer.from_pretrained("BAAI/bge-m3")`), and offline name resolution
+  goes through `refs/main`. Without it the loader raises “couldn't find them in
+  the cached files”. `postInstall` writes the ref after each download.
+- **FastEmbed can only load `Qdrant/bm25` offline from a flat directory.** Its
+  model description declares `model_file='mock.file'`, a file the repository does
+  not contain, so FastEmbed's own offline validation can never pass and it falls
+  through to its GCS path — which expects the model unpacked in `<cache>/bm25`,
+  not the `models--Qdrant--bm25` snapshot layout. A snapshot alone ingests
+  nothing: every file fails with *Could not load model Qdrant/bm25 from any
+  source*. `postInstall` materialises the flat copy.
 
 The postInstall step is what makes the capsule work at all. BGE-M3 and
 `bge-reranker-v2-m3` are ~4.5 GiB of weights; loading them lazily would download
@@ -180,6 +207,12 @@ reproduced by a curator, so the recorded `results/generation-3.json` and
 `results/generation-4.json` are the published artefacts for those metrics
 instead. This is stated in the README's limitations, so the capsule does not
 silently imply more than it measures.
+
+That exclusion is enforced in code, not just by leaving `evaluate_generation.py`
+out: `GroundedQAPipeline` builds its generator on first use, so retrieval-only
+callers need no `ANTHROPIC_API_KEY`. Constructing it eagerly made every scenario
+fail before the first query with *ANTHROPIC_API_KEY is required*, because
+`evaluate_scenarios.py` only ever calls `retrieve` and `select_context`.
 
 Expect a slow run: the cross-encoder reranker costs ~40 s/query on CPU, so
 scenarios 1–3 dominate. `CAPSULE_SCENARIOS` and `CAPSULE_SKIP_TESTS` exist for

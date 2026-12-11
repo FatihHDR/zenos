@@ -23,6 +23,11 @@ set -euo pipefail
 # The generated Dockerfile sets HF_HUB_OFFLINE=1 so that *runs* never reach the
 # network. That flag also applies to this build, where it would block the very
 # downloads below, so every fetching command unsets it inline.
+#
+# BOTH variables must go. huggingface_hub computes
+#   HF_HUB_OFFLINE = HF_HUB_OFFLINE or TRANSFORMERS_OFFLINE
+# so unsetting only HF_HUB_OFFLINE leaves offline mode on via the other one, and
+# the download fails with OfflineModeIsEnabled.
 MODELS=/opt/models
 HUB_CACHE="${MODELS}/hub"
 TIKTOKEN_DIR=/opt/tiktoken
@@ -72,8 +77,9 @@ PY
 # Pinned revisions: a floating `main` would make two builds of the same capsule
 # differ. snapshot_download() is used instead of a CLI because the command was
 # renamed from `huggingface-cli` to `hf` in huggingface_hub 1.0.
-env -u HF_HUB_OFFLINE python - <<'PY'
+env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE python - <<'PY'
 import os
+from pathlib import Path
 
 from huggingface_hub import snapshot_download
 
@@ -86,57 +92,95 @@ PINS = {
 
 for repo, revision in PINS.items():
     path = snapshot_download(repo_id=repo, revision=revision, cache_dir=HUB_CACHE)
-    print(f"postInstall: {repo}@{revision[:8]} -> {path}")
+
+    # snapshot_download() with a commit hash writes snapshots/<sha> but no refs/
+    # entry, because a hash is not a branch. Everything at run time asks for the
+    # model *by name* (AutoTokenizer.from_pretrained("BAAI/bge-m3")), and offline
+    # name resolution goes through refs/main. Without it the loader reports
+    # "couldn't find them in the cached files" even though the weights are on disk.
+    ref = Path(HUB_CACHE) / ("models--" + repo.replace("/", "--")) / "refs" / "main"
+    ref.parent.mkdir(parents=True, exist_ok=True)
+    ref.write_text(revision)
+
+    print(f"postInstall: {repo}@{revision[:8]} -> {path} (refs/main)")
 PY
 
 # --- 4. FastEmbed ONNX fallback (test suite) --------------------------------
 # src/embeddings/bge_m3.py silently falls back to FastEmbed when FlagEmbedding
 # fails to load, and FastEmbed has no bge-m3 — it substitutes these two models.
 # The tests exercise that path on purpose, so the weights must exist locally.
-env -u HF_HUB_OFFLINE python - <<'PY'
+env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE python - <<'PY'
 import os
+import shutil
+from pathlib import Path
 
 from fastembed import SparseTextEmbedding, TextEmbedding
 
-CACHE = os.environ["FASTEMBED_CACHE_PATH"]
+CACHE = Path(os.environ["FASTEMBED_CACHE_PATH"])
 
+# bge-m3 has no FastEmbed dense model, so the fallback lands on this one.
 dense = TextEmbedding(model_name="BAAI/bge-large-en-v1.5", cache_dir=CACHE)
 list(dense.embed(["warm the onnx graph"]))
 
 sparse = SparseTextEmbedding(model_name="Qdrant/bm25", cache_dir=CACHE)
 list(sparse.embed(["warm the onnx graph"]))
 
+# FastEmbed 0.8 declares model_file="mock.file" for Qdrant/bm25, a file the repo
+# does not contain, so its own offline check can never pass: it falls through to
+# the GCS path. That path is the only offline route, and it expects the model
+# unpacked in a flat <cache>/bm25 directory rather than the HF snapshot layout.
+flat = CACHE / "bm25"
+if not flat.is_dir() or not any(flat.iterdir()):
+    flat.mkdir(parents=True, exist_ok=True)
+    snapshots = CACHE / "models--Qdrant--bm25" / "snapshots"
+    latest = sorted(p for p in snapshots.iterdir() if p.is_dir())[-1]
+    for item in latest.iterdir():
+        shutil.copy2(item.resolve(), flat / item.name)
+
 print(f"postInstall: fastembed dense+sparse ok -> {CACHE}")
 PY
 
 # --- 5. Verify, so the build fails instead of the run ----------------------
-# Mirrors src/evaluation/offline.py, which enforces the same invariants at run
-# time. Keep the two in step.
+# This loads each artefact the way the run does — by name, with offline mode
+# left on — rather than poking at the filesystem. A snapshot that exists but is
+# not resolvable by name passes an ls and fails at run time, so only a real
+# load is evidence.
 python - <<'PY'
 import sys
 from pathlib import Path
 
 failures = []
 
+from transformers import AutoTokenizer
+
 for repo in ("BAAI/bge-m3", "BAAI/bge-reranker-v2-m3"):
     d = Path("/opt/models/hub") / ("models--" + repo.replace("/", "--"))
-    snapshots = sorted(p for p in (d / "snapshots").iterdir() if p.is_dir()) if (d / "snapshots").is_dir() else []
-    weights = [p for p in snapshots[0].rglob("*") if p.suffix in (".bin", ".safetensors")] if snapshots else []
+    weights = [p for p in d.rglob("*") if p.suffix in (".bin", ".safetensors")] if d.is_dir() else []
     if not weights:
-        failures.append(f"{repo}: no weights under {d}")
+        failures.append(f"{repo}: no weight files under {d}")
+        continue
+    try:
+        AutoTokenizer.from_pretrained(repo)
+    except Exception as exc:
+        failures.append(f"{repo}: not resolvable offline ({exc})")
     else:
         total = sum(p.stat().st_size for p in weights) / 2**30
-        print(f"postInstall: {repo} ok ({total:.2f} GiB)")
+        print(f"postInstall: {repo} ok, resolves offline ({total:.2f} GiB)")
+
+from fastembed import SparseTextEmbedding, TextEmbedding
+
+try:
+    list(TextEmbedding(model_name="BAAI/bge-large-en-v1.5").embed(["warm"]))
+    list(SparseTextEmbedding(model_name="Qdrant/bm25").embed(["warm"]))
+except Exception as exc:
+    failures.append(f"fastembed: not usable offline ({exc})")
+else:
+    print("postInstall: fastembed dense+sparse resolve offline")
 
 if not any(Path("/opt/tiktoken").iterdir()):
     failures.append("tiktoken: cache is empty")
 else:
     print("postInstall: tiktoken cache ok")
-
-if not any(Path("/opt/fastembed").iterdir()):
-    failures.append("fastembed: cache is empty")
-else:
-    print("postInstall: fastembed cache ok")
 
 if failures:
     sys.exit("postInstall FAILED:\n  " + "\n  ".join(failures))

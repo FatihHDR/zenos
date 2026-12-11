@@ -43,9 +43,21 @@ class GroundedQAPipeline:
         # Skipping the reranker must also skip loading the cross-encoder: it costs
         # ~2 GB of RAM, which is the difference between running and being OOM-killed.
         self.reranker = reranker or (get_reranker() if self.rerank else None)
-        self.generator = generator or GroundedGenerator()
+        self._generator = generator
         self.candidates = candidates or settings.retrieval_candidates
         self.top_n = top_n or settings.rerank_top_n
+
+    @property
+    def generator(self) -> GroundedGenerator:
+        """Build the generator on first use.
+
+        Retrieval-only callers — the capsule's scenario evaluation among them —
+        never generate, and constructing eagerly would demand an LLM API key for
+        a run that makes no LLM calls.
+        """
+        if self._generator is None:
+            self._generator = GroundedGenerator()
+        return self._generator
 
     def retrieve(self, query: str) -> List[HybridSearchResult]:
         """Search the candidate pool using the configured retrieval mode."""

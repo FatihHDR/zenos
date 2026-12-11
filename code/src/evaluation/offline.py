@@ -38,27 +38,38 @@ def _repo_dir(cache_root: Path, repo: str) -> Path:
 
 
 def check_model(repo: str, cache_root: Path) -> ModelCheck:
-    """Verify ``repo`` has a snapshot with actual weight files in ``cache_root``.
+    """Verify ``repo`` can be loaded *by name* with the network switched off.
 
-    A repo directory that exists but holds no weights is the dangerous case: the
-    loader finds the snapshot, then silently downloads the missing shard.
+    Two failures are possible and only the second is obvious. A repo directory
+    that holds no weights is the dangerous case: the loader finds the snapshot,
+    then silently downloads the missing shard. The subtler one is a snapshot
+    without a ``refs/main`` entry — ``from_pretrained("BAAI/bge-m3")`` resolves
+    the name through that ref, so a cache written by a pinned-commit
+    ``snapshot_download`` is invisible to it even though the weights sit on disk.
     """
     directory = _repo_dir(cache_root, repo)
     if not directory.is_dir():
         return ModelCheck(repo, False, f"no cache directory at {directory}")
 
-    snapshots_dir = directory / "snapshots"
-    snapshots = sorted(p for p in snapshots_dir.iterdir() if p.is_dir()) if snapshots_dir.is_dir() else []
-    if not snapshots:
-        return ModelCheck(repo, False, f"no snapshot under {snapshots_dir}")
+    ref = directory / "refs" / "main"
+    if not ref.is_file():
+        return ModelCheck(
+            repo,
+            False,
+            f"no refs/main in {directory}; the name cannot be resolved offline",
+        )
 
-    for snapshot in snapshots:
-        weights = [p for p in snapshot.rglob("*") if p.suffix in WEIGHT_SUFFIXES and p.is_file()]
-        if weights:
-            total = sum(p.stat().st_size for p in weights) / 2**30
-            return ModelCheck(repo, True, f"{len(weights)} weight file(s), {total:.2f} GiB")
+    revision = ref.read_text(encoding="utf-8").strip()
+    snapshot = directory / "snapshots" / revision
+    if not snapshot.is_dir():
+        return ModelCheck(repo, False, f"refs/main points at missing snapshot {revision}")
 
-    return ModelCheck(repo, False, f"snapshot {snapshots[0]} contains no {WEIGHT_SUFFIXES} weights")
+    weights = [p for p in snapshot.rglob("*") if p.suffix in WEIGHT_SUFFIXES and p.is_file()]
+    if not weights:
+        return ModelCheck(repo, False, f"snapshot {snapshot} contains no {WEIGHT_SUFFIXES} weights")
+
+    total = sum(p.stat().st_size for p in weights) / 2**30
+    return ModelCheck(repo, True, f"{len(weights)} weight file(s), {total:.2f} GiB")
 
 
 def check_models(repos: Iterable[str], cache_root: Optional[Path] = None) -> List[ModelCheck]:
@@ -120,21 +131,29 @@ def check_fastembed(cache_dir: Optional[Path] = None) -> ModelCheck:
     to load, and FastEmbed has no ``bge-m3`` — it substitutes
     ``BAAI/bge-large-en-v1.5`` plus ``Qdrant/bm25``. Those are what the tests
     exercise, so they must be present for the suite to run offline.
+
+    ``bm25`` needs its own check. FastEmbed 0.8 declares ``model_file='mock.file'``
+    for that model, a file its repo does not contain, so the Hugging Face offline
+    path can never validate — it falls through to the GCS path, which wants the
+    model unpacked in a flat ``<cache>/bm25`` directory. A ``models--Qdrant--bm25``
+    snapshot alone therefore looks fine and still fails to load.
     """
     directory = _cache_dir(cache_dir, "FASTEMBED_CACHE_PATH", "fastembed_cache")
     if not directory.is_dir():
         return ModelCheck("fastembed", False, f"no cache directory at {directory}")
-    needed = {"bge-large-en-v1.5": False, "bm25": False}
-    for child in directory.iterdir():
-        if not child.is_dir():
-            continue
-        if "bge-large-en-v1.5" in child.name:
-            needed["bge-large-en-v1.5"] = True
-        if "bm25" in child.name:
-            needed["bm25"] = True
-    missing = [name for name, present in needed.items() if not present]
-    if missing:
-        return ModelCheck("fastembed", False, f"missing model dir(s): {', '.join(missing)}")
+
+    dense = directory / "models--BAAI--bge-large-en-v1.5"
+    if not (dense / "snapshots").is_dir() or not any((dense / "snapshots").rglob("*.onnx")):
+        return ModelCheck("fastembed", False, f"no bge-large-en-v1.5 onnx model under {dense}")
+
+    sparse = directory / "bm25"
+    if not sparse.is_dir() or not any(sparse.iterdir()):
+        return ModelCheck(
+            "fastembed",
+            False,
+            f"no flat {sparse} directory (FastEmbed's only offline route for bm25)",
+        )
+
     return ModelCheck("fastembed", True, f"dense + sparse cached in {directory}")
 
 
