@@ -113,16 +113,19 @@ env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE python - <<'PY'
 import os
 import shutil
 from pathlib import Path
+import shutil
+from pathlib import Path
 
 from fastembed import SparseTextEmbedding, TextEmbedding
 
+CACHE = Path(os.environ["FASTEMBED_CACHE_PATH"])
 CACHE = Path(os.environ["FASTEMBED_CACHE_PATH"])
 
 # bge-m3 has no FastEmbed dense model, so the fallback lands on this one.
 dense = TextEmbedding(model_name="BAAI/bge-large-en-v1.5", cache_dir=CACHE)
 list(dense.embed(["warm the onnx graph"]))
 
-sparse = SparseTextEmbedding(model_name="Qdrant/bm25", cache_dir=CACHE)
+sparse = SparseTextEmbedding(model_name="Qdrant/bm25", cache_dir=str(CACHE))
 list(sparse.embed(["warm the onnx graph"]))
 
 # FastEmbed 0.8 declares model_file="mock.file" for Qdrant/bm25, a file the repo

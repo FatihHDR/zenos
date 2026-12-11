@@ -270,6 +270,22 @@ def test_check_fastembed_accepts_the_offline_layout(tmp_path):
     assert check_fastembed(tmp_path).ok is True
 
 
+def test_check_fastembed_requires_onnx_payload_not_just_a_directory(tmp_path):
+    """An empty model directory still makes the loader reach for the network."""
+    (tmp_path / "models--qdrant--bge-large-en-v1.5-onnx").mkdir()
+    (tmp_path / "models--Qdrant--bm25").mkdir()
+    result = check_fastembed(tmp_path)
+    assert result.ok is False
+    assert "onnx" in result.detail
+
+
+def test_post_install_mirrors_fastembed_under_baai_name():
+    """The environment checker keys off the model name, FastEmbed off the repo."""
+    text = POST_INSTALL.read_text(encoding="utf-8")
+    assert "models--Qdrant--bge-large-en-v1.5-onnx" in text
+    assert "models--BAAI--bge-large-en-v1.5" in text
+
+
 def test_post_install_disables_offline_mode_for_downloads():
     """The build must clear offline mode, or the weights can never be downloaded.
 
