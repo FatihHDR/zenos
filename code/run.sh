@@ -5,7 +5,8 @@
 #   1. guard the baked-in model weights (a silent Hugging Face download would
 #      break reproducibility, so fail loudly instead)
 #   2. ingest the corpus into an embedded Qdrant under /scratch
-#   3. run the four PRD retrieval scenarios and write raw JSON to /results
+#   3. run the PRD retrieval scenario(s) and write raw JSON to /results
+#      (default: scenario 4 only; override with CAPSULE_SCENARIOS)
 #   4. run the test suite
 #
 # Generation metrics are deliberately *not* re-run here: they call an external
@@ -39,7 +40,12 @@ if [[ -z "${FASTEMBED_CACHE_PATH:-}" && -d /opt/fastembed ]]; then
 fi
 
 RESULTS_OUT="${RESULTS_OUT:-../results/capsule}"
-SCENARIOS="${CAPSULE_SCENARIOS:-1,2,3,4}"
+# Code Ocean caps compute, and the cross-encoder reranker costs ~40-68 s/query
+# on CPU (plus ~4.5 GiB of weights in RAM alongside BGE-M3). The default is the
+# reranker ablation, Scenario 4 (hybrid, no reranker, ~2 s/query). Scenarios
+# 1-3 stay reproducible via CAPSULE_SCENARIOS=1,2,3; their recorded results
+# ship in /results (../results/scenarios-*.json).
+SCENARIOS="${CAPSULE_SCENARIOS:-4}"
 PYTHON="${PYTHON:-python}"
 
 echo "== Zenos capsule run =="

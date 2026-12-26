@@ -203,7 +203,9 @@ indexes are a no-op locally and irrelevant to correctness at 223 points.
    The FastEmbed cache is checked too, but it is optional: when absent, the run
    warns and skips the two FastEmbed-only tests instead of aborting.
 2. **Ingest and evaluate.** Rebuild the collection, ingest the corpus, then run
-   scenarios 1–4, writing raw JSON to `/results/capsule/`.
+   the selected scenario(s), writing raw JSON to `/results/capsule/`. The default
+   is Scenario 4 only (hybrid, no reranker) to fit Code Ocean's compute budget;
+   set `CAPSULE_SCENARIOS=1,2,3,4` for the full set.
 3. **Run the test suite.**
 
 **Generation is deliberately excluded.** `evaluate_generation.py` calls an
@@ -219,9 +221,11 @@ callers need no `ANTHROPIC_API_KEY`. Constructing it eagerly made every scenario
 fail before the first query with *ANTHROPIC_API_KEY is required*, because
 `evaluate_scenarios.py` only ever calls `retrieve` and `select_context`.
 
-Expect a slow run: the cross-encoder reranker costs ~40 s/query on CPU, so
-scenarios 1–3 dominate. `CAPSULE_SCENARIOS` and `CAPSULE_SKIP_TESTS` exist for
-triage; leave them at their defaults for the submitted run.
+Expect a slow run if you enable the reranker scenarios: the cross-encoder costs
+~40–68 s/query on CPU, so scenarios 1–3 dominate (plus ~4.5 GiB of weights in
+RAM alongside BGE-M3). That is why `CAPSULE_SCENARIOS` defaults to `4`. Use
+`CAPSULE_SCENARIOS=1,2,3,4` where compute allows; `CAPSULE_SKIP_TESTS=1` skips
+the test suite when time is tight.
 
 ### Setting it as the run file
 
