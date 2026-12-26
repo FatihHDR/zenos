@@ -50,8 +50,9 @@ and not inside **Other Files**.
 
 Python 3.12 starter environment with CPU compute.
 
-1. Install the versions in **`capsule-requirements.txt`** (repository root), not
-   `code/requirements.txt` and not the editor's defaults. The editor offers the
+1. Install the versions in **`code/capsule-requirements.txt`** (it lives inside
+   `code/`, so it mounts at `/code` in the capsule and the test suite can check
+   the pins), not `code/requirements.txt` and not the editor's defaults. The editor offers the
    *latest* release of every package; several of those are a major version ahead
    of what this code was written and tested against — `pymupdf` 1.x → 2.x,
    `anthropic` 1.x → 2.x, `openai` 1.x → 3.x, `fastapi` 0.162 → 0.166. The

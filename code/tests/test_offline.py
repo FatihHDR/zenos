@@ -345,7 +345,7 @@ def test_capsule_requirements_pin_versions_tested():
     a major version ahead of what the code targets (pymupdf 1.x→2.x,
     anthropic 1.x→2.x, openai 1.x→3.x).
     """
-    pins = (CODE_ROOT.parent / "capsule-requirements.txt").read_text(encoding="utf-8")
+    pins = (CODE_ROOT / "capsule-requirements.txt").read_text(encoding="utf-8")
     for expected in ("pymupdf==1.28.2", "anthropic==1.13.0", "openai==1.109.1"):
         assert expected in pins, expected
 
@@ -357,7 +357,7 @@ def test_capsule_requirements_contains_only_pypi_installable_versions():
     invalid version, so torch is installed by postInstall from the PyTorch index
     instead — and must not appear here.
     """
-    pins = (CODE_ROOT.parent / "capsule-requirements.txt").read_text(encoding="utf-8")
+    pins = (CODE_ROOT / "capsule-requirements.txt").read_text(encoding="utf-8")
     entries = [
         line.strip() for line in pins.splitlines()
         if line.strip() and not line.strip().startswith("#")
