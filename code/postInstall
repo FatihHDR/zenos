@@ -113,20 +113,35 @@ env -u HF_HUB_OFFLINE -u TRANSFORMERS_OFFLINE python - <<'PY'
 import os
 import shutil
 from pathlib import Path
-import shutil
-from pathlib import Path
 
 from fastembed import SparseTextEmbedding, TextEmbedding
 
 CACHE = Path(os.environ["FASTEMBED_CACHE_PATH"])
-CACHE = Path(os.environ["FASTEMBED_CACHE_PATH"])
 
 # bge-m3 has no FastEmbed dense model, so the fallback lands on this one.
-dense = TextEmbedding(model_name="BAAI/bge-large-en-v1.5", cache_dir=CACHE)
+dense = TextEmbedding(model_name="BAAI/bge-large-en-v1.5", cache_dir=str(CACHE))
 list(dense.embed(["warm the onnx graph"]))
 
 sparse = SparseTextEmbedding(model_name="Qdrant/bm25", cache_dir=str(CACHE))
 list(sparse.embed(["warm the onnx graph"]))
+
+# FastEmbed resolves BAAI/bge-large-en-v1.5 to its ONNX source repo, so the
+# snapshot lands under models--Qdrant--bge-large-en-v1.5-onnx. The offline
+# guard (and the environment checker) name the artefact after the model the
+# code requests, so mirror the same snapshot under that name. Hard links keep
+# the ~1.2 GiB of weights from being stored twice; copy is the fallback.
+native = CACHE / "models--Qdrant--bge-large-en-v1.5-onnx"
+alias = CACHE / "models--BAAI--bge-large-en-v1.5"
+if native.is_dir() and not alias.exists():
+    for path in native.rglob("*"):
+        if path.is_dir():
+            continue
+        target = alias / path.relative_to(native)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(path, target)
+        except OSError:
+            shutil.copy2(path, target)
 
 # FastEmbed 0.8 declares model_file="mock.file" for Qdrant/bm25, a file the repo
 # does not contain, so its own offline check can never pass: it falls through to
